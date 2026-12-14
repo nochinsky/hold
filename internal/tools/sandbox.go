@@ -281,7 +281,7 @@ func (b *Sandbox) Ensure(key, workspace string) (string, error) {
 			problem = err.Error()
 		}
 		return "", fmt.Errorf("cannot set up the sandbox's firewall (%s); "+
-			"if the image is older than lobsta 0.6, run: lobsta sandbox build", problem)
+			"rebuild the image with: lobsta sandbox build", problem)
 	}
 	return name, nil
 }

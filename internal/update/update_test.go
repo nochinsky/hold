@@ -48,11 +48,6 @@ func TestAsksOnceADayAndOnlyTells(t *testing.T) {
 	if got := Available(home, 500*time.Millisecond, false); got != "99.0.0" {
 		t.Errorf("offline: %q: the last answer", got)
 	}
-	// the Python version's cache format is read as it is
-	os.WriteFile(cache, []byte(fmt.Sprintf("%d.123456 1.2.0\n", time.Now().Unix())), 0o644)
-	if got := Latest(home, time.Second, false); got != "1.2.0" {
-		t.Errorf("python cache: %q", got)
-	}
 }
 
 func TestNewer(t *testing.T) {

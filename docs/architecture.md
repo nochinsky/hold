@@ -131,8 +131,7 @@ Servers disagree on how to ask for thinking per request (`reasoning_effort`,
 `chat_template_kwargs`, …), and 0.2's per-chat effort levels exposed that in the config. Measured
 on Qwen4-35B-A3B, thinking off was only a few seconds faster and less reliable (calculations and
 current facts answered from memory), so there was little to switch. For a cloud API, a model's
-`extra` sends fields with every request. Old effort tables still load: the default level's fields
-go into `extra`.
+`extra` sends fields with every request.
 
 ## Conversations
 

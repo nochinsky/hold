@@ -38,9 +38,8 @@ Linux only (Windows users run it in WSL2). The maintainer develops on Arch Linux
   needs a case in `data/evals.toml`. Thinking and sampling belong to the server, not to lobsta.
 - **Secrets:** never print, log, commit or paste `~/.lobsta/telegram-token`, API keys or
   `allowed-users`. Log lines go through `ui`'s redaction; never log message text.
-- **State is plain files** under `LOBSTA_HOME`, the same formats the Python versions (0.6 and
-  earlier) wrote. Changing a file format needs backward-compatible reading of the old one (see
-  the old `[models.X.thinking]` table in `internal/config`).
+- **State is plain files** under `LOBSTA_HOME`. Changing a file format needs backward-compatible
+  reading of the old one.
 - **Cancellation is a context.** `/stop` cancels the turn's context: model requests, Exa calls
   and sandbox code all end with it. Don't add another stop mechanism.
 - **Tests:** add a unit test for logic changes. Network-free fakes: the OpenAI server and

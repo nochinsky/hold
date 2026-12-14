@@ -39,14 +39,8 @@ if has podman; then
     fi
 fi
 
-if [ -f "$bin/lobsta" ] && [ ! -L "$bin/lobsta" ]; then   # a link is the Python version's (below)
+if [ -f "$bin/lobsta" ]; then
     rm -f "$bin/lobsta" && say "Removed the lobsta command."
-fi
-if has uv && uv tool list 2>/dev/null | grep -q '^lobsta '; then   # the Python version (0.6 and earlier)
-    uv tool uninstall lobsta >/dev/null 2>&1 && say "Removed the lobsta command (uv)."
-fi
-if has pipx && pipx list --short 2>/dev/null | grep -q '^lobsta '; then
-    pipx uninstall lobsta >/dev/null 2>&1 && say "Removed the lobsta command (pipx)."
 fi
 
 if [ -d "$home" ]; then

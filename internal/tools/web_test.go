@@ -305,7 +305,7 @@ func TestHTMLToText(t *testing.T) {
 <nav><a href="/">Home</a></nav><script>var x = "<p>not text</p>";</script>
 <h1>Hello &amp; welcome</h1><p>First <b>para</b>.</p><!-- a comment --><div>Second<br/>line</div>
 <form><input value="x"></form><p>1 &lt; 2 · café</p><footer>foot</footer></body></html>`
-	want := "Hello & welcome\nFirst para.\nSecond\nline\n\n1 < 2 · café" // what Python gives
+	want := "Hello & welcome\nFirst para.\nSecond\nline\n\n1 < 2 · café"
 	if got := HTMLToText(page); got != want {
 		t.Errorf("got %q\nwant %q", got, want)
 	}

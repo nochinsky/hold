@@ -108,9 +108,7 @@ and in `/status`. It never updates itself; to update, run the installer again:
 curl -fsSL https://raw.githubusercontent.com/nochinsky/lobsta/main/install.sh | sh
 ```
 
-It replaces the lobsta file and keeps everything else. Versions up to 0.6 were a Python
-package (installed with uv or pipx); the installer removes that and keeps its settings and
-conversations, which lobsta reads as they are.
+It replaces the lobsta file and keeps everything else.
 
 Then stop lobsta (Ctrl+C) and start it again, or `systemctl --user restart lobsta` if it runs
 as a service. Your settings and conversations are kept. If

@@ -59,14 +59,6 @@ get "$url/SHA256SUMS" "$tmp/SHA256SUMS" || fail "could not download $url/SHA256S
 (cd "$tmp" && grep " lobsta-linux-$arch\$" SHA256SUMS | sha256sum -c --status) ||
     fail "the download doesn't match its checksum; try again"
 
-# ---- the earlier versions were a Python package: remove it (its settings stay) ----
-if has uv && uv tool list 2>/dev/null | grep -q '^lobsta '; then
-    uv tool uninstall lobsta >/dev/null 2>&1 && say "Removed the earlier Python version of lobsta (uv)."
-fi
-if has pipx && pipx list --short 2>/dev/null | grep -q '^lobsta '; then
-    pipx uninstall lobsta >/dev/null 2>&1 && say "Removed the earlier Python version of lobsta (pipx)."
-fi
-
 chmod 755 "$tmp/lobsta-linux-$arch"
 mv -f "$tmp/lobsta-linux-$arch" "$bin/lobsta"   # replaces a running lobsta safely: it keeps the old file
 

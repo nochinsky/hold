@@ -87,8 +87,8 @@ func TestPersistAndNew(t *testing.T) {
 	}
 }
 
-func TestHistoryFormatIsBackwardCompatible(t *testing.T) {
-	// a line as the Python version wrote it, with the parts and fields it used
+func TestHistoryFormat(t *testing.T) {
+	// history.jsonl lines with every kind of part and field
 	root := t.TempDir()
 	conv := current(t, open(t, root, 1))
 	line := `{"role": "user", "content": [{"type": "text", "text": "what is this?"}, {"type": "image_file", "path": "workspace/p.jpg"}]}` + "\n" +

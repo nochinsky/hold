@@ -36,16 +36,11 @@ func TestLoad(t *testing.T) {
 base_url = "http://x/v1/"
 model = "m"
 api_key_file = "key"
-default_effort = "high"
-[models.a.effort]
-off = { reasoning_effort = "none" }
-high = { reasoning_effort = "high" }
 [models.b]
 base_url = "http://y"
 model = "n"
 [sandbox]
 enabled = false
-network = false
 `)
 	c := load(t, home)
 	if c.TelegramToken != "123:abc" {
@@ -55,11 +50,7 @@ network = false
 	if a.Name != "a" || a.BaseURL != "http://x/v1" || a.APIKey != "secret-key" {
 		t.Errorf("model %+v", a)
 	}
-	// 0.2 effort levels: the default level's fields are sent every time
-	if !reflect.DeepEqual(a.Extra, map[string]any{"reasoning_effort": "high"}) {
-		t.Errorf("extra %v", a.Extra)
-	}
-	if len(c.ModelNamed("b").Extra) != 0 {
+	if len(a.Extra) != 0 || len(c.ModelNamed("b").Extra) != 0 {
 		t.Errorf("b extra %v", c.ModelNamed("b").Extra)
 	}
 	if !slices.Contains(c.Secrets(), "secret-key") || c.Sandbox.Enabled || c.Search.Provider != "exa" {
@@ -79,21 +70,9 @@ func TestModelsKeepTheFilesOrder(t *testing.T) {
 	}
 }
 
-func TestOldThinkingFormatStillLoads(t *testing.T) {
+func TestExtra(t *testing.T) {
 	home := t.TempDir()
-	write(t, home, "[models.q]\nbase_url = \"http://x\"\nmodel = \"q\"\n[models.q.thinking]\n"+
-		"on = { chat_template_kwargs = { enable_thinking = true } }\n"+
-		"off = { chat_template_kwargs = { enable_thinking = false } }\n")
-	want := map[string]any{"chat_template_kwargs": map[string]any{"enable_thinking": true}}
-	if got := load(t, home).DefaultModel().Extra; !reflect.DeepEqual(got, want) {
-		t.Errorf("extra %v", got)
-	}
-}
-
-func TestEffortLevelsWithoutDefaultAndExtraWins(t *testing.T) {
-	home := t.TempDir()
-	write(t, home, "[models.q]\nbase_url = \"http://x\"\nmodel = \"q\"\nextra = { temperature = 0.5 }\n"+
-		"[models.q.effort]\nlow = { reasoning_effort = \"low\", temperature = 1.0 }\nhigh = { reasoning_effort = \"high\" }\n")
+	write(t, home, "[models.q]\nbase_url = \"http://x\"\nmodel = \"q\"\nextra = { reasoning_effort = \"low\", temperature = 0.5 }\n")
 	want := map[string]any{"reasoning_effort": "low", "temperature": 0.5}
 	if got := load(t, home).DefaultModel().Extra; !reflect.DeepEqual(got, want) {
 		t.Errorf("extra %v", got)
@@ -120,13 +99,10 @@ func TestErrors(t *testing.T) {
 	}
 }
 
-func TestSearchOldProvidersAndKeyFile(t *testing.T) {
+func TestSearchKeyFile(t *testing.T) {
 	home := t.TempDir()
-	// before 0.5: brave and searxng; they now load as Exa, their settings ignored
-	write(t, home, "[models.a]\nbase_url = \"http://x\"\nmodel = \"m\"\n"+
-		"[search]\nprovider = \"brave\"\nbrave_api_key = \"bk\"\nsearxng_url = \"http://s\"\n")
-	c := load(t, home)
-	if c.Search.Provider != "exa" || c.Search.ExaAPIKey != "" || slices.Contains(c.Secrets(), "bk") {
+	write(t, home, "[models.a]\nbase_url = \"http://x\"\nmodel = \"m\"\n")
+	if c := load(t, home); c.Search.Provider != "exa" || c.Search.ExaAPIKey != "" {
 		t.Errorf("search %+v", c.Search)
 	}
 	os.WriteFile(filepath.Join(home, "exa-key"), []byte("# Exa\nek-123\n"), 0o600) // written by lobsta setup
@@ -144,11 +120,11 @@ func TestSearchOldProvidersAndKeyFile(t *testing.T) {
 	}
 }
 
-func TestTheOldDefaultImageMovesToTheNewOne(t *testing.T) {
+func TestSandboxSettings(t *testing.T) {
 	home := t.TempDir()
-	write(t, home, "[models.m]\nbase_url = \"http://x/v1\"\nmodel = \"m\"\n[sandbox]\nimage = \"lobsta-sandbox:1\"\ncpus = 3\nmemory = \"4g\"\n")
+	write(t, home, "[models.m]\nbase_url = \"http://x/v1\"\nmodel = \"m\"\n[sandbox]\nimage = \"my-image\"\ncpus = 3\nmemory = \"4g\"\n")
 	c := load(t, home)
-	if c.Sandbox.Image != "lobsta-sandbox:2" || c.Sandbox.CPUs != 3 || c.Sandbox.Memory != "4g" || !c.Sandbox.Enabled {
+	if c.Sandbox.Image != "my-image" || c.Sandbox.CPUs != 3 || c.Sandbox.Memory != "4g" || !c.Sandbox.Enabled {
 		t.Errorf("sandbox %+v", c.Sandbox)
 	}
 }

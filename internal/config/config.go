@@ -228,7 +228,7 @@ func Load(home string) (*Config, error) {
 		if !ok {
 			return nil, errorf("[models.%s] must be a table", name)
 		}
-		m, err := model(name, t, home, order)
+		m, err := model(name, t, home)
 		if err != nil {
 			return nil, err
 		}
@@ -252,7 +252,7 @@ func Load(home string) (*Config, error) {
 	return cfg, nil
 }
 
-func model(name string, t table, home string, order keys) (*Model, error) {
+func model(name string, t table, home string) (*Model, error) {
 	what := fmt.Sprintf("[models.%s]", name)
 	for _, required := range []string{"base_url", "model"} {
 		if _, ok := t[required]; !ok {
@@ -280,50 +280,14 @@ func model(name string, t table, home string, order keys) (*Model, error) {
 			return nil, errorf("%s: vision must be true or false", what)
 		}
 	}
-	// Thinking and sampling are the server's settings. Older configs listed effort levels
-	// (0.2: [models.x.effort] + default_effort; 0.1: [models.x.thinking] on/off): the default
-	// level's fields keep being sent, so they behave as before.
+	// Thinking and sampling are the server's settings; extra is for request fields a cloud API needs.
 	m.Extra = map[string]any{}
-	for k, v := range oldLevel(name, t, order) {
-		m.Extra[k] = v
-	}
 	if extra, ok := t["extra"].(table); ok {
 		for k, v := range extra {
 			m.Extra[k] = v
 		}
 	}
 	return m, nil
-}
-
-// oldLevel is the request fields of an old config's default thinking or effort level.
-func oldLevel(name string, t table, order keys) table {
-	effort, hasEffort := t["effort"].(table)
-	thinking, hasThinking := t["thinking"].(table)
-	levels, kind := effort, "effort"
-	if len(effort) == 0 {
-		levels, kind = table{}, "thinking"
-		for _, k := range []string{"on", "off"} {
-			if v, ok := thinking[k]; ok {
-				levels[k] = v
-			}
-		}
-	}
-	if len(levels) == 0 {
-		return nil
-	}
-	def, _ := t["default_effort"].(string)
-	if def == "" && hasThinking && !hasEffort {
-		def = "on"
-	}
-	if level, ok := levels[def].(table); ok {
-		return level
-	}
-	for _, k := range order.children("models", name, kind) { // the first one in the file
-		if level, ok := levels[k].(table); ok {
-			return level
-		}
-	}
-	return nil
 }
 
 func sandbox(raw table) (Sandbox, error) {
@@ -338,8 +302,7 @@ func sandbox(raw table) (Sandbox, error) {
 			return sb, errorf("[sandbox] enabled must be true or false")
 		}
 	}
-	// the old default image has no firewall: move to the current one
-	if image, ok := t["image"].(string); ok && image != "lobsta-sandbox:1" {
+	if image, ok := t["image"].(string); ok {
 		sb.Image = image
 	}
 	for key, dest := range map[string]*string{"memory": &sb.Memory, "disk": &sb.Disk} {
@@ -366,10 +329,6 @@ func search(raw table, home string) (Search, error) {
 	provider := "exa"
 	if v, ok := t["provider"].(string); ok {
 		provider = v
-	}
-	// Before 0.5 there were also brave and searxng; such configs now use Exa (their keys are ignored).
-	if provider == "brave" || provider == "searxng" {
-		provider = "exa"
 	}
 	if provider != "exa" && provider != "none" {
 		return Search{}, errorf("[search] provider must be exa or none (got %q)", provider)

@@ -61,10 +61,10 @@ func Latest(home string, timeout time.Duration, cached bool) string {
 	known := ""
 	if data, err := os.ReadFile(cache); err == nil {
 		if f := strings.Fields(string(data)); len(f) == 2 {
-			checked, err := strconv.ParseFloat(f[0], 64)
+			checked, err := strconv.ParseInt(f[0], 10, 64)
 			if err == nil {
 				known = f[1]
-				if cached || time.Since(time.Unix(int64(checked), 0)) < Day {
+				if cached || time.Since(time.Unix(checked, 0)) < Day {
 					return known
 				}
 			}
