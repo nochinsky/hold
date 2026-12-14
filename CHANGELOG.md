@@ -3,6 +3,19 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 minor versions may change the config format (old formats keep loading where possible).
 
+## Unreleased
+
+### Changed
+- When an MCP server's program can't be found, lobsta suggests its full path (such as
+  `~/go/bin/NAME` after `go install`) instead of `command -v`, which can't find it either.
+- The installer says what it did (installed, updated from which version, or already the
+  latest), asks to restart a running lobsta after an update, and warns when another `lobsta`
+  comes first on your `PATH`. The uninstaller points out such a copy too.
+
+### Fixed
+- The uninstaller removed the service and then stopped when lobsta was running in a terminal,
+  leaving it half uninstalled. Now it changes nothing until lobsta is stopped.
+
 ## 0.8.0 — 2026-12-14
 
 ### Added

@@ -60,21 +60,36 @@ get "$url/SHA256SUMS" "$tmp/SHA256SUMS" || fail "could not download $url/SHA256S
     fail "the download doesn't match its checksum; try again"
 
 chmod 755 "$tmp/lobsta-linux-$arch"
+old=$("$bin/lobsta" --version 2>/dev/null || true)
 mv -f "$tmp/lobsta-linux-$arch" "$bin/lobsta"   # replaces a running lobsta safely: it keeps the old file
-
-"$bin/lobsta" --version
+new=$("$bin/lobsta" --version) || fail "the downloaded lobsta doesn't run"
 
 # ---- setup ----
 home="${LOBSTA_HOME:-$HOME/.lobsta}"
+if [ "$old" = "$new" ]; then
+    say "$new is already the latest."
+elif [ -n "$old" ]; then
+    say "Updated $old to ${new#lobsta }."
+else
+    say "Installed $new."
+fi
 if [ -f "$home/config.toml" ]; then
-    say "Already set up. Start lobsta with:  lobsta"
+    if [ -n "$old" ] && [ "$old" != "$new" ]; then
+        say "If lobsta is running, restart it: Ctrl+C, then  lobsta  (as a service: systemctl --user restart lobsta)"
+    else
+        say "Already set up. Start lobsta with:  lobsta"
+    fi
 elif (: </dev/tty) 2>/dev/null; then
     say ""
     "$bin/lobsta" setup </dev/tty
 else
     say "Now run:  lobsta setup"
 fi
+found=$(command -v lobsta 2>/dev/null || true)
 case ":$PATH:" in
-    *":$bin:"*) ;;
+    *":$bin:"*)
+        if [ -n "$found" ] && [ "$found" != "$bin/lobsta" ]; then
+            say "Note: the lobsta command runs $found, which comes first on your PATH. Remove it to use this one."
+        fi ;;
     *) say "(Add $bin to your PATH for the lobsta command, or run: $bin/lobsta)" ;;
 esac

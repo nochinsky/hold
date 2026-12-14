@@ -170,9 +170,9 @@ lobsta eval --only research,chart   # some cases only
 lobsta eval --runs 3                # each case three times
 ```
 
-The cases are in [`data/evals.toml`](../data/evals.toml), built into lobsta; to add your own,
-edit it in a checkout and run `go run . eval`. For reference, Qwen4-35B-A3B on llama.cpp passes
-22 of the 25 cases in all three of three runs, at about 7 seconds per case.
+The cases are in [`data/evals.toml`](../data/evals.toml), built into lobsta. For reference,
+Qwen4-35B-A3B on llama.cpp passes 22 of the 25 cases in all three of three runs, at about 7
+seconds per case.
 
 ## Troubleshooting
 
