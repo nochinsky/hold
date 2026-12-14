@@ -4,18 +4,19 @@
 
 | Package | Job |
 |---|---|
-| `main.go`, `internal/cli` | `lobsta` (run in the foreground, banner), `doctor`, `eval`, `config`, `sandbox` |
+| `main.go`, `internal/cli` | `lobsta` (run in the foreground, banner), `doctor`, `eval`, `config`, `mcp`, `sandbox` |
 | `internal/update` | Daily check of GitHub Releases for a newer version (cached in `update-check`); only tells |
 | `internal/setup` | `lobsta setup`: token and pairing, model (facts asked from the server), sandbox; environment checks |
 | `internal/bot` | Telegram long-poll loop, pairing gate, commands and buttons, one worker goroutine per chat |
 | `internal/agent` | System prompt; the loop model → tool calls → results → model …; compaction and history window; uploads |
 | `internal/llm` | OpenAI-compatible `/chat/completions` client; messages in the history's JSON format; requests end with their context |
-| `internal/config` | `~/.lobsta/config.toml` → models, search, sandbox |
+| `internal/config` | `~/.lobsta/config.toml` → models, search, sandbox, MCP servers |
 | `internal/store` | Conversations as folders (`history.jsonl` + `workspace/`); listing and switching; `WriteAtomic` (temp file + rename) for every file that is rewritten |
 | `internal/access` | `allowed-users` file and one-time pairing codes |
 | `internal/telegram` | Bot API client (JSON + multipart uploads), rich messages, Markdown → Telegram HTML (fallback), delivery retries |
 | `internal/evals` | `lobsta eval`: smoke test on realistic cases (`data/evals.toml`): tool choice and answers |
-| `internal/tools` | `web.go`, `page.go` (web_search, fetch: Exa, direct download), `sandbox.go` (python, send_file), `calc.go` |
+| `internal/tools` | `web.go`, `page.go` (web_search, fetch: Exa, direct download), `sandbox.go` (python, send_file), `calc.go`, `mcp.go` (MCP servers' tools as lobsta tools) |
+| `internal/mcp` | MCP client: starts `[mcp_servers.*]` programs, handshake, tool list, calls over stdio |
 | `internal/ui`, `internal/runes`, `internal/version` | Terminal output and the log (with secrets redacted), text cut by characters, the version |
 | `internal/fake` | Network-free model and Telegram servers for tests |
 | `data/` | Sandbox `Containerfile`, `config.example.toml`, `evals.toml`, built into the binary |
@@ -188,6 +189,36 @@ and the model is told search is unavailable and to answer from what it has. Befo
 retrying and scraping search pages until its 20 steps ran out. `fetch` keeps working
 meanwhile: it downloads pages itself. The terminal says when this happens.
 
+## MCP servers
+
+`[mcp_servers.NAME]` tables (Codex's keys: `command`, `args`, `env`, `enabled_tools`; plus
+lobsta's `note`) name programs that speak MCP over stdin and stdout. `lobsta mcp add` starts the
+program, lists its tools and only then appends the table, so a wrong command fails at once.
+
+- **Lifecycle.** lobsta starts every server when it starts (in parallel, 30 s each), and one
+  process serves all chats; requests carry ids, so calls from several chats run at once. A
+  server that fails to start is reported in the banner and its tools are left out. One that
+  dies is started again by the next call. Each runs in its own process group: when lobsta stops,
+  its stdin closes, and after 2 s the group is killed, so nothing it started is left behind.
+- **Handshake.** `initialize` with protocol 2025-11-25 (what servers speak today); a server that
+  refuses it is asked `server/discover` and spoken to statelessly (2026-07-28, the version in
+  each request's `_meta`). Requests from a server (roots, sampling, elicitation) are refused,
+  `ping` is answered; the tool list is read once.
+- **Tools.** Each MCP tool becomes a lobsta tool with the server's name, description and input
+  schema unchanged, after the built-in ones. `enabled_tools` picks some; a name the model can't
+  take (`^[a-zA-Z0-9_-]{1,64}$`) or one already taken is left out with a warning. Text content
+  is passed on; images and other content become a `[image not shown]` placeholder. `isError`
+  is an `Error:` result. Output is clipped like every tool's; the cut says to ask the tool for
+less (a narrower filter or the next page), since what's cut is the middle.
+- **Cancellation is the turn's context**, as everywhere: `/stop` sends `notifications/cancelled`
+  and returns at once; a call also ends after 2 minutes.
+- **The prompt** gets a server's `note` as one line after the built-in tool notes, only when it
+  has one and some of its tools are on. Without MCP servers the prompt is unchanged.
+- **Environment.** A server gets only basic variables from lobsta's (`HOME`, `PATH`, locale,
+  `XDG_*`), those named in `env_vars`, and its `env`: never a model's key from `api_key_env`.
+- **stderr** is kept in memory (the last 4 KB) for error messages and never logged: it can hold
+  anything, message text included.
+
 ## Design decisions
 
 | Decision | Why | Rejected |
@@ -204,8 +235,11 @@ meanwhile: it downloads pages itself. The terminal says when this happens.
 | Podman only | Rootless, no daemon: an escape gets your user's rights, not root's. One runtime to test. | Docker (a root daemon; the `docker` group amounts to root); supporting both. |
 | Linux only (Windows via WSL2) | One code path; native containers. | Native Windows. |
 | Own small project, not a Hermes fork | Hermes is ~1.2M lines with everything intertwined. | Forking Hermes Agent / OpenClaw. |
+| MCP servers added in the terminal (`lobsta mcp add`), Codex's config keys | The line every server's README gives for Claude Code and Codex works; the server is checked before it's saved. Installing a server and its sign-in happen in a terminal anyway. | Adding servers from Telegram: the model would choose a program to run on the host. |
+| MCP: local (stdio) servers only | Most servers ship that way; no sessions, OAuth or token refresh to build. | Remote servers by URL. |
+| MCP tools run without asking; `enabled_tools` limits them | Marking an episode watched stays one message. What the model may do is decided once, in the config. | A Yes/No button before every write (all of mcp-for-anilist's writes are marked destructive). |
 
 ## Not done (yet)
 
-Voice messages, scheduled tasks, MCP tools, other chat platforms, memory across conversations,
-an optional background service.
+Voice messages, scheduled tasks, other chat platforms, memory across conversations, an optional
+background service.

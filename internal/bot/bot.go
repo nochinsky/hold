@@ -20,6 +20,7 @@ import (
 	"github.com/nochinsky/lobsta/internal/access"
 	"github.com/nochinsky/lobsta/internal/config"
 	"github.com/nochinsky/lobsta/internal/llm"
+	"github.com/nochinsky/lobsta/internal/mcp"
 	"github.com/nochinsky/lobsta/internal/runes"
 	"github.com/nochinsky/lobsta/internal/store"
 	"github.com/nochinsky/lobsta/internal/telegram"
@@ -61,10 +62,11 @@ type Bot struct {
 	workers map[int64]*Worker
 }
 
-// New makes a bot; box is the sandbox, or nil if it can't be used.
-func New(cfg *config.Config, tg *telegram.Client, box *tools.Sandbox) *Bot {
-	return &Bot{cfg: cfg, tg: tg, tools: tools.Build(cfg, box), box: box, access: access.New(cfg.Home),
-		workers: map[int64]*Worker{}}
+// New makes a bot; box is the sandbox, or nil if it can't be used, and servers are the MCP
+// servers that started.
+func New(cfg *config.Config, tg *telegram.Client, box *tools.Sandbox, servers []*mcp.Server) *Bot {
+	set, _ := tools.WithMCP(tools.Build(cfg, box), servers)
+	return &Bot{cfg: cfg, tg: tg, tools: set, box: box, access: access.New(cfg.Home), workers: map[int64]*Worker{}}
 }
 
 // redact hides every secret in text meant for a reply.
@@ -107,6 +109,13 @@ func (b *Bot) help() string {
 	}
 	if b.tools.Has("python") {
 		can = append(can, "run Python for exact maths, files and charts")
+	}
+	var servers []string
+	for _, s := range b.tools.Servers() {
+		servers = append(servers, s.Name)
+	}
+	if len(servers) > 0 {
+		can = append(can, "use "+strings.Join(servers, ", "))
 	}
 	extra := ""
 	if len(can) > 0 {
@@ -251,7 +260,7 @@ func (b *Bot) status(w *Worker) (string, error) {
 		"Model: **" + model.Name + "**",
 		fmt.Sprintf("Server: %s (%s)", server, model.BaseURL),
 		fmt.Sprintf("Conversation: %s · %d messages · %d files", title, conv.Len(), files),
-		"Tools: " + strings.Join(b.tools.Names(), ", "),
+		"Tools: " + b.toolSummary(),
 		state,
 	}
 	if newer := update.Available(b.cfg.Home, 0, true); newer != "" {
@@ -259,6 +268,20 @@ func (b *Bot) status(w *Worker) (string, error) {
 			newer, update.Command))
 	}
 	return strings.Join(lines, "\n"), nil
+}
+
+// toolSummary is lobsta's own tools by name, then each MCP server with how many tools it has.
+func (b *Bot) toolSummary() string {
+	var parts []string
+	for _, t := range b.tools {
+		if t.Server == "" {
+			parts = append(parts, t.Name)
+		}
+	}
+	for _, s := range b.tools.Servers() {
+		parts = append(parts, fmt.Sprintf("%s (MCP, %d tools)", s.Name, s.Tools))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // callback handles a button tap.

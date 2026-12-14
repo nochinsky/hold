@@ -8,6 +8,7 @@ package evals
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -26,6 +27,7 @@ import (
 	"github.com/nochinsky/lobsta/internal/agent"
 	"github.com/nochinsky/lobsta/internal/config"
 	"github.com/nochinsky/lobsta/internal/llm"
+	"github.com/nochinsky/lobsta/internal/mcp"
 	"github.com/nochinsky/lobsta/internal/store"
 	"github.com/nochinsky/lobsta/internal/tools"
 )
@@ -239,7 +241,14 @@ func Run(cfg *config.Config, modelName string, only []string, runs int) int {
 			box = b
 		}
 	}
-	set := tools.Build(cfg, box)
+	servers, errs := mcp.StartAll(context.Background(), cfg.MCP)
+	defer mcp.CloseAll(servers)
+	for i, err := range errs {
+		if err != nil {
+			fmt.Printf("MCP server %s is off: %v\n", cfg.MCP[i].Name, err)
+		}
+	}
+	set, _ := tools.WithMCP(tools.Build(cfg, box), mcp.Running(servers))
 	all, err := Cases()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "lobsta: evals.toml:", err)

@@ -3,6 +3,28 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 minor versions may change the config format (old formats keep loading where possible).
 
+## 0.8.0 — 2026-12-14
+
+### Added
+- **MCP servers.** lobsta can use the tools of MCP servers: programs on your computer that
+  speak the Model Context Protocol. Add one with the same line its README gives for Claude Code
+  or Codex: `lobsta mcp add NAME -- COMMAND`. lobsta starts it to check it, lists its tools and
+  saves it in `config.toml`; `lobsta mcp` lists the servers and `lobsta mcp remove NAME`
+  removes one. The settings are Codex's (`[mcp_servers.NAME]` with `command`, `args`, `env`,
+  `env_vars`, `enabled_tools`), plus an optional one-line `note` for the system prompt.
+  Servers start with lobsta and are shared by all chats; one that stops is started again;
+  `/stop` cancels a running call. A server gets only basic environment variables (`HOME`,
+  `PATH`, …), not lobsta's API keys. `/help`, `/status`, the startup banner and `lobsta doctor`
+  show them. See [Configuration](docs/configuration.md#mcp-servers) and, before adding one,
+  [Privacy and security](docs/privacy.md).
+
+### Removed
+- Compatibility with the Python version (0.6 and earlier): the installer no longer removes
+  its uv or pipx package, and `config.toml` no longer reads its old `effort`/`thinking` tables,
+  the `brave` and `searxng` search providers or the `lobsta-sandbox:1` image. Still on 0.6?
+  Remove it first (`uv tool uninstall lobsta` or `pipx uninstall lobsta`; settings stay), then
+  install, and check with `lobsta doctor`.
+
 ## 0.7.0 — 2026-12-12
 
 ### Changed

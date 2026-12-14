@@ -128,3 +128,53 @@ func TestSandboxSettings(t *testing.T) {
 		t.Errorf("sandbox %+v", c.Sandbox)
 	}
 }
+
+func TestMCP(t *testing.T) {
+	home := t.TempDir()
+	write(t, home, `[models.q]
+base_url = "http://x"
+model = "q"
+[mcp_servers.zeta]
+command = "~/bin/server"
+args = ["--stdio"]
+startup_timeout_sec = 20
+[mcp_servers.anilist]
+command = "mcp-for-anilist"
+enabled_tools = ["anilist_library", "anilist_save"]
+env_vars = ["ANILIST_TOKEN"]
+note = " Use the anilist tools for the user's anime list. "
+[mcp_servers.anilist.env]
+ANILIST_TOKEN = "a-long-secret-token"
+DEBUG = "1"
+`)
+	c := load(t, home)
+	userHome, _ := os.UserHomeDir()
+	want := []MCP{
+		{Name: "zeta", Command: filepath.Join(userHome, "bin/server"), Args: []string{"--stdio"}},
+		{Name: "anilist", Command: "mcp-for-anilist", EnabledTools: []string{"anilist_library", "anilist_save"}, EnvVars: []string{"ANILIST_TOKEN"},
+			Env:  map[string]string{"ANILIST_TOKEN": "a-long-secret-token", "DEBUG": "1"},
+			Note: "Use the anilist tools for the user's anime list."},
+	}
+	if !reflect.DeepEqual(c.MCP, want) {
+		t.Errorf("mcp %+v", c.MCP)
+	}
+	secrets := strings.Join(c.Secrets(), " ")
+	if !strings.Contains(secrets, "a-long-secret-token") || strings.Contains(" "+secrets+" ", " 1 ") {
+		t.Errorf("secrets %q: the token, not DEBUG=1", secrets)
+	}
+	for text, problem := range map[string]string{
+		"[mcp_servers.a]\n": "needs command",
+		"[mcp_servers.a]\ncommand = [\"node\", \"x.js\"]\n":       "needs command",
+		"[mcp_servers.a]\ncommand = \" \"\n":                      "needs command",
+		"[mcp_servers.a]\ncommand = \"x\"\nargs = \"y\"\n":        "args must be a list",
+		"[mcp_servers.a]\ncommand = \"x\"\nenabled_tools = [1]\n": "enabled_tools must be a list",
+		"[mcp_servers.a]\ncommand = \"x\"\nenv = \"K=V\"\n":       "env must be a table",
+		"[mcp_servers.a]\ncommand = \"x\"\nenv = { K = 1 }\n":     "env.K must be text",
+		"[mcp_servers.a]\ncommand = \"x\"\nnote = \"a\\nb\"\n":    "note must be one line",
+	} {
+		write(t, home, "[models.q]\nbase_url = \"http://x\"\nmodel = \"q\"\n"+text)
+		if _, err := Load(home); err == nil || !strings.Contains(err.Error(), problem) {
+			t.Errorf("%q: error %v, want %q", text, err, problem)
+		}
+	}
+}

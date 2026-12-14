@@ -43,5 +43,15 @@ cpus = 2
 timeout = 120                          # seconds per python call
 idle_minutes = 15                      # remove idle containers (files stay)
 
+# ---- MCP servers: programs whose tools the model can use. `lobsta mcp add` writes these. ----
+# Codex's keys, so a section from Codex's config.toml works as it is.
+# [mcp_servers.anilist]
+# command = "mcp-for-anilist"            # its full path if it isn't on lobsta's PATH
+# args = []                              # its arguments
+# env = { }                              # environment variables for it (long values are hidden in the log)
+# env_vars = []                          # pass these on from lobsta's environment (it gets only HOME, PATH, ... otherwise)
+# enabled_tools = ["anilist_library", "anilist_search", "anilist_save"]   # only these; default all
+# note = "Use the anilist tools for the user's anime and manga list."   # one line for the system prompt
+
 [agent]
 max_steps = 20                         # model calls per message before it must answer (research needs several)

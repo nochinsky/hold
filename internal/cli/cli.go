@@ -5,6 +5,7 @@
 //	lobsta doctor     check everything and explain how to fix problems
 //	lobsta eval       check that a model works with lobsta (realistic messages)
 //	lobsta config     open the configuration in your editor (--path: print its path)
+//	lobsta mcp        list, add and remove MCP servers (their tools join lobsta's)
 //	lobsta sandbox    build the sandbox image / remove sandbox containers
 package cli
 
@@ -28,6 +29,7 @@ import (
 	"github.com/nochinsky/lobsta/internal/config"
 	"github.com/nochinsky/lobsta/internal/evals"
 	"github.com/nochinsky/lobsta/internal/llm"
+	"github.com/nochinsky/lobsta/internal/mcp"
 	"github.com/nochinsky/lobsta/internal/setup"
 	"github.com/nochinsky/lobsta/internal/telegram"
 	"github.com/nochinsky/lobsta/internal/tools"
@@ -47,6 +49,7 @@ commands:
   eval       check that a model works with lobsta
              [--model NAME] [--only CASE,...] [--runs N]
   config     open config.toml in your editor [--path: only print its path]
+  mcp        list the MCP servers; add one: mcp add NAME -- COMMAND; remove one: mcp remove NAME
   sandbox    build the sandbox image, or remove its containers: sandbox build | clean
 
 options:
@@ -101,6 +104,8 @@ func Main(args []string) int {
 		code, err = evalCommand(h, rest)
 	case "config":
 		code, err = configCommand(h, rest)
+	case "mcp":
+		code, err = mcpCommand(h, rest)
 	case "sandbox":
 		code, err = sandboxCommand(h, rest)
 	case "help":
@@ -189,6 +194,17 @@ func run(home string) (int, error) {
 			fmt.Println(ui.Row(ui.OK(), "sandbox", "Python in Podman"))
 		}
 	}
+	servers, _ := startServers(cfg, func(ok bool, detail string) {
+		if ok {
+			fmt.Println(ui.Row(ui.OK(), "mcp", detail))
+		} else {
+			fmt.Println(ui.Row(ui.Warn(), "mcp", detail+"; its tools are off"))
+		}
+	})
+	defer mcp.CloseAll(servers)
+	for _, w := range toolWarnings(cfg, servers, false) {
+		fmt.Println(ui.Row(ui.Warn(), "mcp", w))
+	}
 	if code, _ := access.New(home).EnsureCode(); code != "" {
 		fmt.Println(ui.Row(ui.None, "pairing", fmt.Sprintf("send /pair %s to @%s in Telegram", code, name)))
 	}
@@ -200,7 +216,7 @@ func run(home string) (int, error) {
 	ui.SetLog(os.Stdout, cfg.Secrets())
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err = bot.New(cfg, tg, box).Run(ctx)
+	err = bot.New(cfg, tg, box, servers).Run(ctx)
 	if box != nil {
 		box.RemoveAll()
 	}
@@ -304,6 +320,19 @@ func doctor(home string) (int, error) {
 		} else {
 			line(good, "sandbox", cfg.Sandbox.Image+" ready (Podman)")
 		}
+	}
+	if len(cfg.MCP) > 0 {
+		servers, _ := startServers(cfg, func(ok bool, detail string) {
+			if ok {
+				line(good, "mcp", detail)
+			} else {
+				line(bad, "mcp", detail)
+			}
+		})
+		for _, w := range toolWarnings(cfg, servers, true) {
+			line(warn, "mcp", w)
+		}
+		mcp.CloseAll(servers)
 	}
 	switch newer := update.Available(home, 3*time.Second, false); {
 	case newer != "":

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -119,6 +121,66 @@ func tomlKey(key string) string {
 func tomlString(s string) string {
 	data, _ := llm.Marshal(s) // a JSON string is a TOML basic string
 	return string(data)
+}
+
+// MCPSection is an [mcp_servers.NAME] table for config.toml.
+func MCPSection(server config.MCP) string {
+	lines := []string{"[mcp_servers." + tomlKey(server.Name) + "]", "command = " + tomlString(server.Command)}
+	if len(server.Args) > 0 {
+		args := make([]string, len(server.Args))
+		for i, a := range server.Args {
+			args[i] = tomlString(a)
+		}
+		lines = append(lines, "args = ["+strings.Join(args, ", ")+"]")
+	}
+	if len(server.Env) > 0 {
+		var env []string
+		for _, k := range slices.Sorted(maps.Keys(server.Env)) {
+			env = append(env, tomlKey(k)+" = "+tomlString(server.Env[k]))
+		}
+		lines = append(lines, "env = { "+strings.Join(env, ", ")+" }")
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+// WithoutMCP is config.toml's text without the [mcp_servers.NAME] table and its subtables
+// ([mcp_servers.NAME.env]); found says whether it had one.
+func WithoutMCP(text, name string) (out string, found bool) {
+	header := regexp.MustCompile(`^\s*\[\s*mcp_servers\s*\.\s*("?)` + regexp.QuoteMeta(name) + `"?\s*(\]|\.)`)
+	var kept, removed []string
+	// The comments after the table's last line are kept: they are about what comes next.
+	keepComments := func() {
+		blank := func(i int) bool { return strings.TrimSpace(removed[i]) == "" }
+		i := len(removed)
+		for i > 0 && (blank(i-1) || strings.HasPrefix(strings.TrimSpace(removed[i-1]), "#")) {
+			i--
+		}
+		for i < len(removed) && blank(i) {
+			i++
+		}
+		kept, removed = append(kept, removed[i:]...), nil
+	}
+	inside := false
+	for _, line := range strings.SplitAfter(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "[") {
+			if inside {
+				keepComments()
+			}
+			inside = header.MatchString(line)
+			found = found || inside
+		}
+		if inside {
+			removed = append(removed, line)
+		} else {
+			kept = append(kept, line)
+		}
+	}
+	keepComments()
+	out = strings.Join(kept, "")
+	for strings.HasSuffix(out, "\n\n") {
+		out = strings.TrimSuffix(out, "\n")
+	}
+	return out, found
 }
 
 // ModelSection is a [models.NAME] table for config.toml.

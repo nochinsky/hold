@@ -10,6 +10,7 @@ import (
 	"mime"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -56,6 +57,11 @@ func SystemPromptFor(cfg *config.Config, model *config.Model, set tools.Set) str
 	for _, n := range toolNotes {
 		if set.Has(n.tool) {
 			notes = append(notes, n.note)
+		}
+	}
+	for _, server := range cfg.MCP { // its note, if it has one and some of its tools are on
+		if server.Note != "" && slices.ContainsFunc(set.Servers(), func(s tools.ServerTools) bool { return s.Name == server.Name }) {
+			notes = append(notes, "- "+server.Note)
 		}
 	}
 	return strings.NewReplacer(

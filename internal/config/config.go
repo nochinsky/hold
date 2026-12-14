@@ -2,7 +2,7 @@
 // (default ~/.lobsta):
 //
 //	~/.lobsta/
-//	  config.toml          models, search, sandbox (all options: data/config.example.toml)
+//	  config.toml          models, search, sandbox, MCP servers (all options: data/config.example.toml)
 //	  telegram-token       bot token (private)
 //	  allowed-users        Telegram user IDs allowed to talk to the bot (written by /pair)
 //	  pairing-code         one-time code while nobody is paired
@@ -71,6 +71,19 @@ type Search struct {
 	ExaAPIKey string // optional: without it Exa's free tier is rate-limited
 }
 
+// MCP is one [mcp_servers.NAME] table: an MCP server lobsta starts and talks to over its stdin
+// and stdout. The keys are Codex's, so a Codex table can be pasted as it is (other Codex keys are
+// ignored).
+type MCP struct {
+	Name         string
+	Command      string
+	Args         []string
+	Env          map[string]string // set for the server (redacted like keys)
+	EnvVars      []string          // variables passed on from lobsta's environment, besides the basic ones
+	EnabledTools []string          // only these of its tools; empty: all
+	Note         string            // optional line for the system prompt
+}
+
 // Config is the whole configuration.
 type Config struct {
 	Home          string
@@ -78,6 +91,7 @@ type Config struct {
 	Models        []*Model // in the file's order; the first is the default
 	Sandbox       Sandbox
 	Search        Search
+	MCP           []MCP // [mcp_servers.*], in the file's order
 	MaxSteps      int
 }
 
@@ -106,7 +120,15 @@ func (c *Config) ModelNames() []string {
 // Secrets are the values that must never appear in a log line or a reply.
 func (c *Config) Secrets() []string {
 	var out []string
-	for _, s := range append([]string{c.TelegramToken, c.Search.ExaAPIKey}, c.modelKeys()...) {
+	all := append([]string{c.TelegramToken, c.Search.ExaAPIKey}, c.modelKeys()...)
+	for _, server := range c.MCP {
+		for _, v := range server.Env {
+			if len(v) >= 8 { // a key or a token; not DEBUG=1, which would hide every "1"
+				all = append(all, v)
+			}
+		}
+	}
+	for _, s := range all {
 		if s != "" {
 			out = append(out, s)
 		}
@@ -244,6 +266,18 @@ func Load(home string) (*Config, error) {
 	if cfg.Search, err = search(raw, home); err != nil {
 		return nil, err
 	}
+	servers, _ := raw["mcp_servers"].(table)
+	for _, name := range order.children("mcp_servers") {
+		t, ok := servers[name].(table)
+		if !ok {
+			return nil, errorf("[mcp_servers.%s] must be a table", name)
+		}
+		server, err := mcp(name, t)
+		if err != nil {
+			return nil, err
+		}
+		cfg.MCP = append(cfg.MCP, server)
+	}
 	if agent, ok := raw["agent"].(table); ok {
 		if cfg.MaxSteps, err = intOf(agent, "max_steps", 20, "[agent]"); err != nil {
 			return nil, err
@@ -288,6 +322,58 @@ func model(name string, t table, home string) (*Model, error) {
 		}
 	}
 	return m, nil
+}
+
+func mcp(name string, t table) (MCP, error) {
+	what := fmt.Sprintf("[mcp_servers.%s]", name)
+	command, _ := t["command"].(string)
+	if strings.TrimSpace(command) == "" {
+		return MCP{}, errorf(`%s needs command = "program" (and args = ["argument", ...] if it takes any)`, what)
+	}
+	server := MCP{Name: name, Command: ExpandUser(command)}
+	var ok bool
+	for key, list := range map[string]*[]string{"args": &server.Args, "enabled_tools": &server.EnabledTools, "env_vars": &server.EnvVars} {
+		if v, present := t[key]; present {
+			if *list, ok = texts(v); !ok {
+				return MCP{}, errorf(`%s: %s must be a list of text, like ["a", "b"]`, what, key)
+			}
+		}
+	}
+	if v, present := t["env"]; present {
+		env, ok := v.(table)
+		if !ok {
+			return MCP{}, errorf(`%s: env must be a table, like env = { API_KEY = "..." }`, what)
+		}
+		server.Env = map[string]string{}
+		for k, v := range env {
+			if server.Env[k], ok = v.(string); !ok {
+				return MCP{}, errorf("%s: env.%s must be text", what, k)
+			}
+		}
+	}
+	if v, present := t["note"]; present {
+		server.Note, ok = v.(string)
+		if !ok || strings.ContainsAny(server.Note, "\r\n") {
+			return MCP{}, errorf("%s: note must be one line of text", what)
+		}
+		server.Note = strings.TrimSpace(server.Note)
+	}
+	return server, nil
+}
+
+// texts is a TOML list of strings.
+func texts(v any) ([]string, bool) {
+	list, ok := v.([]any)
+	if !ok {
+		return nil, false
+	}
+	out := make([]string, len(list))
+	for i, item := range list {
+		if out[i], ok = item.(string); !ok {
+			return nil, false
+		}
+	}
+	return out, true
 }
 
 func sandbox(raw table) (Sandbox, error) {

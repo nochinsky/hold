@@ -1,6 +1,6 @@
 // Package tools holds the tools the model can call: web_search and fetch (Exa), python and
-// send_file (a Podman sandbox), or calc without a sandbox. Each tool is a JSON schema for the
-// model and a function that returns text.
+// send_file (a Podman sandbox), or calc without a sandbox, and the tools of MCP servers. Each
+// tool is a JSON schema for the model and a function that returns text.
 package tools
 
 import (
@@ -57,6 +57,7 @@ type Tool struct {
 	Description string
 	Parameters  string // JSON schema; written out by hand to keep its key order
 	Run         func(args map[string]any, turn *Turn) (string, error)
+	Server      string // the MCP server it comes from; "" for lobsta's own
 }
 
 // Schema is how the tool is described to the model.
@@ -159,7 +160,11 @@ func Call(set Set, name, rawArgs string, turn *Turn) (result string) {
 	if err != nil {
 		return "Error: " + err.Error()
 	}
-	return Clip(out, MaxResult, "")
+	hint := ""
+	if tool.Server != "" {
+		hint = "to see it, ask the tool for less: a narrower filter or the next page"
+	}
+	return Clip(out, MaxResult, hint)
 }
 
 // str is a text argument ("" if absent).

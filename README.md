@@ -98,6 +98,22 @@ and cites them.
 | `lobsta doctor` | Check everything and explain how to fix problems |
 | `lobsta eval` | Check that a model works with lobsta |
 | `lobsta config` | Edit the settings |
+| `lobsta mcp` | List, add or remove MCP servers |
+
+### MCP servers
+
+lobsta can also use the tools of [MCP](https://modelcontextprotocol.io) servers, such as
+[mcp-for-anilist](https://github.com/nochinsky/mcp-for-anilist). Install the server as its
+README says, then add it with the same line you'd give Claude Code or Codex:
+
+```sh
+lobsta mcp add anilist -- mcp-for-anilist
+```
+
+lobsta starts it to check it, lists its tools and saves it in `config.toml`. Restart lobsta to
+use it. A server runs on your computer as you, not in the sandbox, and every paired account can
+use it; to give the model only some of its tools, see
+[Configuration](https://github.com/nochinsky/lobsta/blob/main/docs/configuration.md#mcp-servers).
 
 ## Update
 

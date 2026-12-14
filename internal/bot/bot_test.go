@@ -51,7 +51,7 @@ func newFlow(t *testing.T) *flow {
 		Sandbox: config.Sandbox{Enabled: false}, Search: config.Search{Provider: "none"}}
 	client := telegram.NewAt(tg.Server.URL, tg.Token)
 	client.Retry = []time.Duration{0}
-	return &flow{t, New(cfg, client, nil), tg}
+	return &flow{t, New(cfg, client, nil, nil), tg}
 }
 
 func message(from int64, text string, extra map[string]any) telegram.Update {
@@ -463,3 +463,14 @@ func TestHelpers(t *testing.T) {
 }
 
 func init() { ui.SetLog(io.Discard, nil) }
+
+func TestMCPInHelpAndStatus(t *testing.T) {
+	b := &Bot{tools: tools.Set{{Name: "web_search"}, {Name: "anilist_save", Server: "anilist"},
+		{Name: "anilist_library", Server: "anilist"}}}
+	if got := b.toolSummary(); got != "web_search, anilist (MCP, 2 tools)" {
+		t.Errorf("status: %q", got)
+	}
+	if help := b.help(); !strings.Contains(help, "I can search the web and use anilist.") {
+		t.Errorf("help: %q", help)
+	}
+}

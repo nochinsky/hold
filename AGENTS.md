@@ -31,7 +31,8 @@ Linux only (Windows users run it in WSL2). The maintainer develops on Arch Linux
 - **Never run model-generated code on the host.** Code execution goes through
   `internal/tools/sandbox.go` (rootless Podman; Docker is not supported). Tools must not reach
   outside the conversation's workspace. The sandbox has internet on purpose; don't add an option
-  to disable it.
+  to disable it. The one exception is MCP servers (`internal/mcp`): programs the user installed
+  and added with `lobsta mcp add`, never chosen by the model.
 - **Tools and prompt are measured.** Keep the tool set minimal and non-overlapping. Any change
   to a tool description, a tool's output or the system prompt needs `lobsta eval` before and
   after (`-runs 3` for the cases it touches: answers vary between runs), and a new behaviour

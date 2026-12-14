@@ -20,6 +20,7 @@
 | Web search, page reading | Exa, and public web pages. Not your computer or local network |
 | Python | Its own container, which sees only that conversation's files, plus the internet. Not your computer or local network |
 | Sending files | Files from that conversation, to the same chat |
+| MCP servers you added | Whatever their tools do, with your accounts: they run on your computer as you, outside the sandbox |
 
 The Python container:
 
@@ -35,10 +36,17 @@ The containers are rootless Podman: they run as your user, with no daemon runnin
 so even code that escaped a container would only have your user's rights. Isolation is strong
 but is not a virtual machine: keep Podman updated.
 
-Web pages can contain instructions aimed at the model (prompt injection). The worst they can do
-is affect that conversation's container and files, what the model tells you, and what the code
-does on the internet from your connection. Be careful with
+Web pages can contain instructions aimed at the model (prompt injection). Without MCP servers,
+the worst they can do is affect that conversation's container and files, what the model tells
+you, and what the code does on the internet from your connection. Be careful with
 answers based on pages you don't trust.
+
+With MCP servers, a page, or text the servers return that others wrote (such as AniList
+reviews), could also steer the model into using their tools: changing or deleting things in
+the accounts they reach. lobsta doesn't ask before a tool runs. Give the
+model only the tools you'd let it use unsupervised (`enabled_tools`, see
+[Configuration](configuration.md#mcp-servers)), and add only servers you trust: they are
+programs running as you. Every paired Telegram account can use them.
 
 ## What leaves your computer
 
@@ -51,12 +59,15 @@ answers based on pages you don't trust.
 - **GitHub** (api.github.com), once a day: lobsta asks for its latest release, to tell you
   about updates. Nothing about you or your conversations is sent.
 - Whatever code in the Python container downloads or sends.
+- Whatever the MCP servers you added send, to the services they work with.
 
 ## On your disk
 
 `~/.lobsta` holds the bot token, paired accounts, API keys, conversations and files, as plain
 files. Setup makes the folder and secret files readable only by you. The terminal log never shows
-message text, and it hides the token and API keys. `/deleteall` in Telegram deletes your
+message text, and it hides the token, API keys and MCP servers' `env` values (of 8 characters or more). What an MCP
+server writes to its error output is never logged (lobsta shows its last line when the server
+fails). `/deleteall` in Telegram deletes your
 conversations and their files from this folder; Telegram keeps its copy of the chat until you
 clear it there.
 

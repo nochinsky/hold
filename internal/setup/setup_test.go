@@ -90,6 +90,45 @@ func TestSetupWritesLoadableSections(t *testing.T) {
 	}
 }
 
+func TestMCPSections(t *testing.T) {
+	model := ModelSection("q", "http://x/v1", "q", 8192, false, "", "")
+	anilist := config.MCP{Name: "anilist", Command: "mcp-for-anilist"}
+	other := config.MCP{Name: "my.server", Command: "/opt/s p/server", Args: []string{"--stdio", `a"b`},
+		Env: map[string]string{"API_KEY": "secret", "DEBUG": "1"}}
+	text := "# my settings\n" + model + "\n" + MCPSection(anilist) + "\n# kept\n" + MCPSection(other) +
+		"\n[mcp_servers.anilist2]\ncommand = \"x\"\n[mcp_servers.anilist2.env]\nK = \"v\"\n"
+	home := t.TempDir()
+	os.WriteFile(filepath.Join(home, "telegram-token"), []byte("t"), 0o600)
+	load := func(text string) *config.Config {
+		t.Helper()
+		os.WriteFile(filepath.Join(home, "config.toml"), []byte(text), 0o600)
+		cfg, err := config.Load(home)
+		if err != nil {
+			t.Fatalf("%v in:\n%s", err, text)
+		}
+		return cfg
+	}
+	cfg := load(text)
+	if len(cfg.MCP) != 3 || !reflect.DeepEqual(cfg.MCP[0], anilist) || !reflect.DeepEqual(cfg.MCP[1], other) {
+		t.Fatalf("%+v", cfg.MCP)
+	}
+	text, found := WithoutMCP(text, "anilist2") // with its env subtable; anilist stays
+	if cfg := load(text); !found || len(cfg.MCP) != 2 || cfg.MCP[0].Name != "anilist" || strings.Contains(text, "K = ") {
+		t.Errorf("anilist2 removed:\n%s", text)
+	}
+	text, found = WithoutMCP(text, "my.server")
+	if cfg := load(text); !found || len(cfg.MCP) != 1 || !strings.Contains(text, "# kept") || !strings.HasPrefix(text, "# my settings") {
+		t.Errorf("my.server removed:\n%s", text)
+	}
+	if _, found := WithoutMCP(text, "nope"); found {
+		t.Error("found a table that isn't there")
+	}
+	text, _ = WithoutMCP(text, "anilist")
+	if want := "# my settings\n" + model + "\n# kept\n"; text != want {
+		t.Errorf("left:\n%q\nwant\n%q", text, want)
+	}
+}
+
 func TestModelNameIsShortAndUnique(t *testing.T) {
 	for _, c := range []struct {
 		model string

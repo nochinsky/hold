@@ -206,6 +206,27 @@ func TestPromptIsShortAndToolAware(t *testing.T) {
 	}
 }
 
+func TestPromptHasMCPNotes(t *testing.T) {
+	m := &config.Model{Name: "qwen4"}
+	base := tools.Set{{Name: "web_search"}}
+	plain := SystemPromptFor(&config.Config{Home: "/nonexistent"}, m, base)
+	cfg := &config.Config{Home: "/nonexistent", MCP: []config.MCP{
+		{Name: "anilist", Note: "Use the anilist tools for the user's anime list."},
+		{Name: "quiet"}, // no note
+		{Name: "off", Note: "Use the off tools."}, // its tools are all left out
+	}}
+	set := append(base, tools.Tool{Name: "anilist_save", Server: "anilist"}, tools.Tool{Name: "q", Server: "quiet"})
+	prompt := SystemPromptFor(cfg, m, set)
+	web := strings.Index(prompt, "- Search the web")
+	note := strings.Index(prompt, "\n- Use the anilist tools for the user's anime list.\n")
+	if web < 0 || note < web || strings.Contains(prompt, "off tools") {
+		t.Errorf("prompt: %q", prompt)
+	}
+	if got := SystemPromptFor(cfg, m, base); got != plain {
+		t.Errorf("without MCP tools the prompt must stay as it is:\n%q\n%q", got, plain)
+	}
+}
+
 func TestSentAtHasAnUnambiguousOffset(t *testing.T) {
 	for zone, offset := range map[string]string{"Asia/Kolkata": `UTC\+05:30`, "America/Chicago": "UTC-0[56]:00", "UTC": `UTC\+00:00`} {
 		loc, err := time.LoadLocation(zone)
