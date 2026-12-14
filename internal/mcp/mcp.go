@@ -293,7 +293,7 @@ func spawn(cfg config.MCP) (*process, error) {
 	}
 	if err := cmd.Start(); errors.Is(err, exec.ErrNotFound) {
 		return nil, fmt.Errorf("cannot start the %s server: %s isn't installed, or isn't on lobsta's PATH "+
-			"(then give its full path, from  command -v %[2]s)", cfg.Name, cfg.Command)
+			"(then give its full path, such as ~/go/bin/%[2]s after go install)", cfg.Name, cfg.Command)
 	} else if err != nil {
 		return nil, fmt.Errorf("cannot start the %s server (%s): %v", cfg.Name, cfg.Command, err)
 	}

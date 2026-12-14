@@ -191,9 +191,10 @@ meanwhile: it downloads pages itself. The terminal says when this happens.
 
 ## MCP servers
 
-`[mcp_servers.NAME]` tables (Codex's keys: `command`, `args`, `env`, `enabled_tools`; plus
-lobsta's `note`) name programs that speak MCP over stdin and stdout. `lobsta mcp add` starts the
-program, lists its tools and only then appends the table, so a wrong command fails at once.
+`[mcp_servers.NAME]` tables (Codex's keys: `command`, `args`, `env`, `env_vars`,
+`enabled_tools`; plus lobsta's `note`) name programs that speak MCP over stdin and stdout.
+`lobsta mcp add` starts the program, lists its tools and only then appends the table, so a wrong
+command fails at once; `lobsta mcp remove` deletes the table and keeps `config.toml.bak`.
 
 - **Lifecycle.** lobsta starts every server when it starts (in parallel, 30 s each), and one
   process serves all chats; requests carry ids, so calls from several chats run at once. A
@@ -209,7 +210,7 @@ program, lists its tools and only then appends the table, so a wrong command fai
   take (`^[a-zA-Z0-9_-]{1,64}$`) or one already taken is left out with a warning. Text content
   is passed on; images and other content become a `[image not shown]` placeholder. `isError`
   is an `Error:` result. Output is clipped like every tool's; the cut says to ask the tool for
-less (a narrower filter or the next page), since what's cut is the middle.
+  less (a narrower filter or the next page), since what's cut is the middle.
 - **Cancellation is the turn's context**, as everywhere: `/stop` sends `notifications/cancelled`
   and returns at once; a call also ends after 2 minutes.
 - **The prompt** gets a server's `note` as one line after the built-in tool notes, only when it

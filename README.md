@@ -111,8 +111,11 @@ lobsta mcp add anilist -- mcp-for-anilist
 ```
 
 lobsta starts it to check it, lists its tools and saves it in `config.toml`. Restart lobsta to
-use it. A server runs on your computer as you, not in the sandbox, and every paired account can
-use it; to give the model only some of its tools, see
+use it. If lobsta can't find the program, give its full path (`go install` puts programs in
+`~/go/bin`). `lobsta mcp` lists your servers, and `lobsta mcp remove anilist` removes one.
+
+A server runs on your computer as you, not in the sandbox, and every paired account can use it.
+To give the model only some of its tools, see
 [Configuration](https://github.com/nochinsky/lobsta/blob/main/docs/configuration.md#mcp-servers).
 
 ## Update
@@ -127,9 +130,8 @@ curl -fsSL https://raw.githubusercontent.com/nochinsky/lobsta/main/install.sh | 
 It replaces the lobsta file and keeps everything else.
 
 Then stop lobsta (Ctrl+C) and start it again, or `systemctl --user restart lobsta` if it runs
-as a service. Your settings and conversations are kept. If
-lobsta then says the sandbox image is missing, run `lobsta sandbox build`. What changed is in
-the [changelog](https://github.com/nochinsky/lobsta/blob/main/CHANGELOG.md).
+as a service. Your settings and conversations are kept. If lobsta then says the sandbox image
+is missing, run `lobsta sandbox build`. What changed is in the [changelog](https://github.com/nochinsky/lobsta/blob/main/CHANGELOG.md).
 
 ## Uninstall
 
@@ -138,9 +140,9 @@ curl -fsSL https://raw.githubusercontent.com/nochinsky/lobsta/main/uninstall.sh 
 ```
 
 It removes lobsta, its service if you made one, its sandbox containers and image, then asks
-before deleting `~/.lobsta`
-(settings, bot token, paired accounts, conversations). Podman stays installed. The
-Telegram bot itself stays too: delete it with `/deletebot` to @BotFather.
+before deleting `~/.lobsta` (settings, bot token, paired accounts, conversations). Podman and
+any MCP servers you installed stay. The Telegram bot itself stays too: delete it with
+`/deletebot` to @BotFather.
 
 ## Documentation
 

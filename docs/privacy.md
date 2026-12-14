@@ -38,13 +38,13 @@ but is not a virtual machine: keep Podman updated.
 
 Web pages can contain instructions aimed at the model (prompt injection). Without MCP servers,
 the worst they can do is affect that conversation's container and files, what the model tells
-you, and what the code does on the internet from your connection. Be careful with
-answers based on pages you don't trust.
+you, and what the code does on the internet from your connection. Be careful with answers based
+on pages you don't trust.
 
 With MCP servers, a page, or text the servers return that others wrote (such as AniList
 reviews), could also steer the model into using their tools: changing or deleting things in
-the accounts they reach. lobsta doesn't ask before a tool runs. Give the
-model only the tools you'd let it use unsupervised (`enabled_tools`, see
+the accounts they reach. lobsta doesn't ask before a tool runs. Give the model only the tools
+you'd let it use unsupervised (`enabled_tools`, see
 [Configuration](configuration.md#mcp-servers)), and add only servers you trust: they are
 programs running as you. Every paired Telegram account can use them.
 
@@ -64,12 +64,11 @@ programs running as you. Every paired Telegram account can use them.
 ## On your disk
 
 `~/.lobsta` holds the bot token, paired accounts, API keys, conversations and files, as plain
-files. Setup makes the folder and secret files readable only by you. The terminal log never shows
-message text, and it hides the token, API keys and MCP servers' `env` values (of 8 characters or more). What an MCP
-server writes to its error output is never logged (lobsta shows its last line when the server
-fails). `/deleteall` in Telegram deletes your
-conversations and their files from this folder; Telegram keeps its copy of the chat until you
-clear it there.
+files. Setup makes the folder and secret files readable only by you. The terminal log never
+shows message text, and it hides the token, API keys and MCP servers' `env` values (of 8
+characters or more). What an MCP server writes to its error output is never logged (lobsta
+shows its last line when the server fails). `/deleteall` in Telegram deletes your conversations
+and their files from this folder; Telegram keeps its copy of the chat until you clear it there.
 
 ## Reporting a vulnerability
 

@@ -14,7 +14,7 @@ Everything lobsta keeps is in one folder, `~/.lobsta` (set `LOBSTA_HOME` to use 
 
 `lobsta setup` writes `config.toml`; `lobsta config` opens it in an editor and checks it.
 Restart lobsta after a change. An annotated example with every option:
-[`config.example.toml`](../lobsta/data/config.example.toml).
+[`config.example.toml`](../data/config.example.toml).
 
 The model is told the date and time in the computer's timezone. If lobsta runs somewhere other
 than where you are (a server), set yours when starting it: `TZ=Europe/Berlin lobsta`.
