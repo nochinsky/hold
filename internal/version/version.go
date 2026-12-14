@@ -4,7 +4,7 @@
 package version
 
 // Version is lobsta's version (without the leading v).
-var Version = "0.8.0"
+var Version = "0.8.1"
 
 // UserAgent is sent with every HTTP request lobsta makes.
 func UserAgent() string { return "lobsta/" + Version }

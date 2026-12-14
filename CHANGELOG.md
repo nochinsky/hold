@@ -3,7 +3,7 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 minor versions may change the config format (old formats keep loading where possible).
 
-## Unreleased
+## 0.8.1 — 2026-12-14
 
 ### Changed
 - When an MCP server's program can't be found, lobsta suggests its full path (such as
