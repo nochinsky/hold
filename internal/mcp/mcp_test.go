@@ -16,19 +16,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
+	"github.com/nochinsky/hold/internal/config"
 )
 
-// The test binary doubles as a fake MCP server: LOBSTA_FAKE_MCP names how it behaves, and it
-// writes what it was told into LOBSTA_FAKE_MCP_DIR.
+// The test binary doubles as a fake MCP server: HOLD_FAKE_MCP names how it behaves, and it
+// writes what it was told into HOLD_FAKE_MCP_DIR.
 func TestMain(m *testing.M) {
-	switch mode := os.Getenv("LOBSTA_FAKE_MCP"); mode {
+	switch mode := os.Getenv("HOLD_FAKE_MCP"); mode {
 	case "":
 		os.Exit(m.Run())
 	case "sleep":
 		time.Sleep(time.Minute)
 	default:
-		fakeServer(mode, os.Getenv("LOBSTA_FAKE_MCP_DIR"))
+		fakeServer(mode, os.Getenv("HOLD_FAKE_MCP_DIR"))
 	}
 	os.Exit(0)
 }
@@ -55,7 +55,7 @@ func fakeServer(mode, dir string) {
 	text := func(s string) []map[string]any { return []map[string]any{{"type": "text", "text": s}} }
 	if mode == "group" { // leaves a child running and ignores the end of its input
 		child := exec.Command(os.Args[0])
-		child.Env = append(os.Environ(), "LOBSTA_FAKE_MCP=sleep")
+		child.Env = append(os.Environ(), "HOLD_FAKE_MCP=sleep")
 		child.Start()
 		note("pids", strconv.Itoa(os.Getpid())+" "+strconv.Itoa(child.Process.Pid))
 	}
@@ -153,7 +153,7 @@ func fakeServer(mode, dir string) {
 func fake(t *testing.T, mode string) (config.MCP, string) {
 	dir := t.TempDir()
 	return config.MCP{Name: "fake", Command: os.Args[0],
-		Env: map[string]string{"LOBSTA_FAKE_MCP": mode, "LOBSTA_FAKE_MCP_DIR": dir}}, dir
+		Env: map[string]string{"HOLD_FAKE_MCP": mode, "HOLD_FAKE_MCP_DIR": dir}}, dir
 }
 
 // quickClose shortens the wait for a server still busy with a slow call when the test ends.

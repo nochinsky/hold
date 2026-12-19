@@ -1,4 +1,4 @@
-module github.com/nochinsky/lobsta
+module github.com/nochinsky/hold
 
 go 1.24
 

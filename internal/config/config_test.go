@@ -105,7 +105,7 @@ func TestSearchKeyFile(t *testing.T) {
 	if c := load(t, home); c.Search.Provider != "exa" || c.Search.ExaAPIKey != "" {
 		t.Errorf("search %+v", c.Search)
 	}
-	os.WriteFile(filepath.Join(home, "exa-key"), []byte("# Exa\nek-123\n"), 0o600) // written by lobsta setup
+	os.WriteFile(filepath.Join(home, "exa-key"), []byte("# Exa\nek-123\n"), 0o600) // written by hold setup
 	if c := load(t, home); c.Search.ExaAPIKey != "ek-123" || !slices.Contains(c.Secrets(), "ek-123") {
 		t.Errorf("search %+v", c.Search)
 	}
@@ -126,6 +126,29 @@ func TestSandboxSettings(t *testing.T) {
 	c := load(t, home)
 	if c.Sandbox.Image != "my-image" || c.Sandbox.CPUs != 3 || c.Sandbox.Memory != "4g" || !c.Sandbox.Enabled {
 		t.Errorf("sandbox %+v", c.Sandbox)
+	}
+}
+
+func TestHome(t *testing.T) {
+	t.Setenv("HOME", "/h")
+	for _, c := range []struct{ hold, lobsta, want string }{
+		{"", "", "/h/.hold"},
+		{"", "/old", "/old"}, // set for lobsta, hold's name before 0.9
+		{"/new", "/old", "/new"},
+	} {
+		t.Setenv("HOLD_HOME", c.hold)
+		t.Setenv("LOBSTA_HOME", c.lobsta)
+		if got := Home(); got != c.want {
+			t.Errorf("HOLD_HOME=%q LOBSTA_HOME=%q: %s, want %s", c.hold, c.lobsta, got, c.want)
+		}
+	}
+}
+
+func TestLobstasImageNameIsHolds(t *testing.T) {
+	home := t.TempDir()
+	write(t, home, "[models.m]\nbase_url = \"http://x/v1\"\nmodel = \"m\"\n[sandbox]\nimage = \"lobsta-sandbox:2\"\n")
+	if c := load(t, home); c.Sandbox.Image != DefaultImage {
+		t.Errorf("image %s, want %s", c.Sandbox.Image, DefaultImage)
 	}
 }
 

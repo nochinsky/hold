@@ -1,8 +1,8 @@
 // Package access decides who may use the bot: Telegram user IDs in <home>/allowed-users,
 // added by pairing.
 //
-// While nobody is allowed, a one-time code is kept in <home>/pairing-code (shown when lobsta
-// starts and by `lobsta doctor`). Sending "/pair CODE" from Telegram adds that account and
+// While nobody is allowed, a one-time code is kept in <home>/pairing-code (shown when hold
+// starts and by `hold doctor`). Sending "/pair CODE" from Telegram adds that account and
 // deletes the code. A paired user can create a new code with "/pair new". Five wrong attempts
 // replace the code.
 package access
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nochinsky/lobsta/internal/store"
+	"github.com/nochinsky/hold/internal/store"
 )
 
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no 0/O, 1/I; 32 letters, so byte%32 is fair

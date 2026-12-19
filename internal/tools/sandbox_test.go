@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
+	"github.com/nochinsky/hold/internal/config"
 )
 
-// The test binary doubles as a fake podman: with LOBSTA_FAKE_PODMAN set to a folder, it logs
+// The test binary doubles as a fake podman: with HOLD_FAKE_PODMAN set to a folder, it logs
 // its arguments there and acts like podman would.
 func TestMain(m *testing.M) {
-	if dir := os.Getenv("LOBSTA_FAKE_PODMAN"); dir != "" {
+	if dir := os.Getenv("HOLD_FAKE_PODMAN"); dir != "" {
 		os.Exit(fakePodman(dir, os.Args[1:]))
 	}
 	os.Exit(m.Run())
@@ -30,7 +30,13 @@ func fakePodman(dir string, args []string) int {
 	f.Write(append(line, '\n'))
 	f.Close()
 	state := filepath.Join(dir, "podman.workspace")
+	images := filepath.Join(dir, "podman.images") // image names, when a test keeps them
+	if _, err := os.Stat(images); err == nil && slices.Contains([]string{"image", "tag", "rmi"}, args[0]) {
+		return fakeImages(images, args)
+	}
 	switch {
+	case args[0] == "ps" && slices.Contains(args, "label=lobsta.sandbox"):
+		fmt.Println("old1\nold2")
 	case args[0] == "run": // remember the workspace, as a real container would mount it
 		v := args[slices.Index(args, "-v")+1]
 		os.WriteFile(state, []byte(strings.Split(v, ":")[0]), 0o600)
@@ -57,9 +63,34 @@ func fakePodman(dir string, args []string) int {
 	return 0
 }
 
+// fakeImages is podman's image exists/inspect, tag and rmi, on the names in file.
+func fakeImages(file string, args []string) int {
+	data, _ := os.ReadFile(file)
+	names := strings.Fields(string(data))
+	has := func(name string) bool { return slices.Contains(names, name) }
+	switch args[0] {
+	case "image":
+		if !has(args[2]) {
+			return 1
+		}
+	case "tag":
+		if !has(args[1]) || os.Getenv("FAKE_TAG_FAILS") != "" {
+			return 1
+		}
+		names = append(names, args[2])
+	case "rmi":
+		if !has(args[1]) {
+			return 1
+		}
+		names = slices.DeleteFunc(names, func(n string) bool { return n == args[1] })
+	}
+	os.WriteFile(file, []byte(strings.Join(names, "\n")), 0o600)
+	return 0
+}
+
 func fakeBox(t *testing.T, cfg config.Sandbox) (*Sandbox, string, func() [][]string) {
 	dir := t.TempDir()
-	t.Setenv("LOBSTA_FAKE_PODMAN", dir)
+	t.Setenv("HOLD_FAKE_PODMAN", dir)
 	calls := func() [][]string {
 		data, _ := os.ReadFile(filepath.Join(dir, "podman.log"))
 		var out [][]string
@@ -116,10 +147,10 @@ func TestNoContainerIsLeftWithoutItsFirewall(t *testing.T) {
 	box, dir, calls := fakeBox(t, config.DefaultSandbox())
 	t.Setenv("FAKE_NFT_FAILS", "1")
 	_, err := box.Ensure("1-x", filepath.Join(dir, "ws"))
-	if err == nil || !strings.Contains(err.Error(), "firewall") || !strings.Contains(err.Error(), "lobsta sandbox build") {
+	if err == nil || !strings.Contains(err.Error(), "firewall") || !strings.Contains(err.Error(), "hold sandbox build") {
 		t.Errorf("error %v", err)
 	}
-	if all := calls(); !reflect.DeepEqual(all[len(all)-1], []string{"rm", "-f", "lobsta-1-x"}) {
+	if all := calls(); !reflect.DeepEqual(all[len(all)-1], []string{"rm", "-f", "hold-1-x"}) {
 		t.Errorf("last call %q", all[len(all)-1])
 	}
 }
@@ -142,7 +173,7 @@ func TestCodeIsStoppedWhenTheWorkspaceOutgrowsItsLimit(t *testing.T) {
 		t.Errorf("code %q: runs as the user", code)
 	}
 	if find(calls(), func(c []string) bool {
-		return reflect.DeepEqual(c, []string{"exec", "--user", me, "lobsta-1-x", "sh", "-c", "kill -9 -1"})
+		return reflect.DeepEqual(c, []string{"exec", "--user", me, "hold-1-x", "sh", "-c", "kill -9 -1"})
 	}) == nil {
 		t.Error("what it left running is not stopped")
 	}
@@ -162,7 +193,7 @@ func TestStopEndsTheCode(t *testing.T) {
 }
 
 func TestMissingPodmanIsExplained(t *testing.T) {
-	box := NewSandbox(config.DefaultSandbox(), "lobsta-test-no-podman")
+	box := NewSandbox(config.DefaultSandbox(), "hold-test-no-podman")
 	if problem := box.Check(); !strings.Contains(problem, "Podman is not installed") {
 		t.Errorf("check: %q", problem)
 	}
@@ -197,5 +228,34 @@ func TestSendFileStaysInTheWorkspace(t *testing.T) {
 	}
 	if !reflect.DeepEqual(sent, []string{"chart.png|c", "chart.png|c"}) {
 		t.Errorf("sent %q", sent)
+	}
+}
+
+func TestLobstasImageAndContainersBecomeHolds(t *testing.T) {
+	for _, c := range []struct {
+		name, images, tagFails string
+		want                   []string // the image names afterwards
+	}{
+		{"pulled", "localhost/lobsta-sandbox:2 ghcr.io/nochinsky/lobsta-sandbox:2", "", []string{"hold-sandbox:2"}},
+		{"hold's already there", "localhost/lobsta-sandbox:2 hold-sandbox:2", "", []string{"hold-sandbox:2"}},
+		{"tag fails: the old one is kept", "localhost/lobsta-sandbox:2", "1", []string{"localhost/lobsta-sandbox:2"}},
+		{"no old image", "other:1", "", []string{"other:1"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			box, dir, calls := fakeBox(t, config.DefaultSandbox())
+			t.Setenv("FAKE_TAG_FAILS", c.tagFails)
+			file := filepath.Join(dir, "podman.images")
+			if err := os.WriteFile(file, []byte(c.images), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			box.FromLobsta()
+			data, _ := os.ReadFile(file)
+			if got := strings.Fields(string(data)); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("images %v, want %v", got, c.want)
+			}
+			if find(calls(), func(a []string) bool { return reflect.DeepEqual(a, []string{"rm", "-f", "old1", "old2"}) }) == nil {
+				t.Error("lobsta's containers weren't removed")
+			}
+		})
 	}
 }

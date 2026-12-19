@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nochinsky/lobsta/internal/llm"
+	"github.com/nochinsky/hold/internal/llm"
 )
 
 func open(t *testing.T, root string, id int64) *Chat {

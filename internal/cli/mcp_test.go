@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nochinsky/lobsta/internal/config"
+	"github.com/nochinsky/hold/internal/config"
 )
 
-// With LOBSTA_FAKE_MCP set, the test binary is a minimal MCP server with two tools.
+// With HOLD_FAKE_MCP set, the test binary is a minimal MCP server with two tools.
 func TestMain(m *testing.M) {
-	if os.Getenv("LOBSTA_FAKE_MCP") == "" {
+	if os.Getenv("HOLD_FAKE_MCP") == "" {
 		os.Exit(m.Run())
 	}
 	in := bufio.NewScanner(os.Stdin)
@@ -46,18 +46,18 @@ func TestMCPAddAndRemove(t *testing.T) {
 	path := filepath.Join(home, "config.toml")
 	os.WriteFile(path, []byte(original), 0o600)
 
-	if code, err := mcpCommand(home, []string{"add", "anilist", "--env", "LOBSTA_FAKE_MCP=1", "--", os.Args[0], "--flag"}); code != 0 || err != nil {
+	if code, err := mcpCommand(home, []string{"add", "anilist", "--env", "HOLD_FAKE_MCP=1", "--", os.Args[0], "--flag"}); code != 0 || err != nil {
 		t.Fatalf("add: %d %v", code, err)
 	}
 	cfg, err := config.Load(home)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []config.MCP{{Name: "anilist", Command: os.Args[0], Args: []string{"--flag"}, Env: map[string]string{"LOBSTA_FAKE_MCP": "1"}}}
+	want := []config.MCP{{Name: "anilist", Command: os.Args[0], Args: []string{"--flag"}, Env: map[string]string{"HOLD_FAKE_MCP": "1"}}}
 	if !reflect.DeepEqual(cfg.MCP, want) {
 		t.Errorf("added %+v", cfg.MCP)
 	}
-	if code, _ := mcpCommand(home, []string{"add", "anilist", "--env", "LOBSTA_FAKE_MCP=1", "--", os.Args[0]}); code == 0 {
+	if code, _ := mcpCommand(home, []string{"add", "anilist", "--env", "HOLD_FAKE_MCP=1", "--", os.Args[0]}); code == 0 {
 		t.Error("a second anilist was added")
 	}
 	before, _ := os.ReadFile(path)

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/mcp"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/mcp"
 )
 
 // stubServer stands in for a running MCP server.
@@ -54,7 +54,7 @@ func TestWithMCP(t *testing.T) {
 	}
 	want := []string{
 		"anilist: enabled_tools names gone, which the server doesn't have",
-		"other: tool web_search left out: lobsta has one by that name",
+		"other: tool web_search left out: hold has one by that name",
 	}
 	if len(warnings) != 4 || warnings[0] != want[0] || !strings.Contains(warnings[1], "left out") {
 		t.Fatalf("warnings %q", warnings)

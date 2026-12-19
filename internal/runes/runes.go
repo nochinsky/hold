@@ -1,5 +1,5 @@
 // Package runes measures and cuts text in characters (Unicode code points), as the limits in
-// lobsta are counted: Telegram's message sizes, the model's budgets, tool output. Cutting by
+// hold are counted: Telegram's message sizes, the model's budgets, tool output. Cutting by
 // bytes would split a character in two.
 package runes
 

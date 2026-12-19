@@ -12,14 +12,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/agent"
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/runes"
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/telegram"
-	"github.com/nochinsky/lobsta/internal/tools"
-	"github.com/nochinsky/lobsta/internal/ui"
+	"github.com/nochinsky/hold/internal/agent"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/runes"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/telegram"
+	"github.com/nochinsky/hold/internal/tools"
+	"github.com/nochinsky/hold/internal/ui"
 )
 
 const maxDownload = 20 << 20 // bots get files up to 20 MB
@@ -195,7 +195,7 @@ func (w *Worker) deleteAll() error {
 }
 
 // userMessage is the message to store; photos and files are saved into the workspace. ok is
-// false for a message with nothing lobsta can read.
+// false for a message with nothing hold can read.
 func (w *Worker) userMessage(msg *telegram.Message, conv *store.Conversation) (m llm.Message, ok bool, err error) {
 	tg := w.bot.tg
 	text := strings.TrimSpace(msg.Text)
@@ -377,7 +377,7 @@ func thousands(n int) string {
 	return s
 }
 
-// draft shows, while lobsta works, Telegram's animated thinking block with a timer, as a
+// draft shows, while hold works, Telegram's animated thinking block with a timer, as a
 // streaming preview (sendRichMessageDraft) with a Stop button. Nothing of the answer is shown
 // until it is finished: text the model writes before a tool call can't be told from the
 // answer until the step ends. A draft lasts 30 s, so it is resent as the clock moves. If

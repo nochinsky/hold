@@ -15,17 +15,17 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/runes"
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/tools"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/runes"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/tools"
 )
 
 // SystemPrompt is deliberately short: small models follow ~100-word prompts better than long
 // ones, and every rule here competes with the conversation for attention. <home>/system.md
 // replaces it.
-const SystemPrompt = `You are lobsta, a personal assistant chatting with the user on Telegram. You run on the model {model}. The user's latest message starts with the date and time it was sent: that is now.
+const SystemPrompt = `You are hold, a personal assistant chatting with the user on Telegram. You run on the model {model}. The user's latest message starts with the date and time it was sent: that is now.
 
 {tool_notes}
 - If you are unsure or a source fails, say so. Never invent facts, numbers or links.

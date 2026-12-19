@@ -18,11 +18,11 @@ import (
 	"unsafe"
 
 	"github.com/BurntSushi/toml"
-	"github.com/nochinsky/lobsta/internal/access"
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/fake"
-	"github.com/nochinsky/lobsta/internal/telegram"
-	"github.com/nochinsky/lobsta/internal/tools"
+	"github.com/nochinsky/hold/internal/access"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/fake"
+	"github.com/nochinsky/hold/internal/telegram"
+	"github.com/nochinsky/hold/internal/tools"
 )
 
 // piped is a prompt reading answers from text, as when setup's input is not a terminal.

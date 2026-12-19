@@ -17,17 +17,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/access"
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/mcp"
-	"github.com/nochinsky/lobsta/internal/runes"
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/telegram"
-	"github.com/nochinsky/lobsta/internal/tools"
-	"github.com/nochinsky/lobsta/internal/ui"
-	"github.com/nochinsky/lobsta/internal/update"
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/access"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/mcp"
+	"github.com/nochinsky/hold/internal/runes"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/telegram"
+	"github.com/nochinsky/hold/internal/tools"
+	"github.com/nochinsky/hold/internal/ui"
+	"github.com/nochinsky/hold/internal/update"
+	"github.com/nochinsky/hold/internal/version"
 )
 
 var commands = []struct{ command, description string }{
@@ -35,7 +35,7 @@ var commands = []struct{ command, description string }{
 	{"stop", "Stop the answer"}, {"status", "Status"}, {"deleteall", "Delete all conversations"}, {"help", "Help"},
 }
 
-const helpText = `lobsta %s
+const helpText = `hold %s
 
 Send text, photos or files.%s
 
@@ -47,8 +47,8 @@ Send text, photos or files.%s
 /deleteall – delete all conversations and their files`
 
 // ErrConflict: another program polls the same bot token (Telegram allows one).
-var ErrConflict = errors.New("Another program is using this bot token right now (another lobsta?). " +
-	"Stop it, then start lobsta again.")
+var ErrConflict = errors.New("Another program is using this bot token right now (another hold?). " +
+	"Stop it, then start hold again.")
 
 // Bot answers Telegram messages.
 type Bot struct {
@@ -256,7 +256,7 @@ func (b *Bot) status(w *Worker) (string, error) {
 		state = "Working on a reply."
 	}
 	lines := []string{
-		"lobsta " + version.Version,
+		"hold " + version.Version,
 		"Model: **" + model.Name + "**",
 		fmt.Sprintf("Server: %s (%s)", server, model.BaseURL),
 		fmt.Sprintf("Conversation: %s · %d messages · %d files", title, conv.Len(), files),
@@ -264,13 +264,13 @@ func (b *Bot) status(w *Worker) (string, error) {
 		state,
 	}
 	if newer := update.Available(b.cfg.Home, 0, true); newer != "" {
-		lines = append(lines, fmt.Sprintf("Update: lobsta %s is out. On your computer: stop lobsta, run `%s`, start it again.",
+		lines = append(lines, fmt.Sprintf("Update: hold %s is out. On your computer: stop hold, run `%s`, start it again.",
 			newer, update.Command))
 	}
 	return strings.Join(lines, "\n"), nil
 }
 
-// toolSummary is lobsta's own tools by name, then each MCP server with how many tools it has.
+// toolSummary is hold's own tools by name, then each MCP server with how many tools it has.
 func (b *Bot) toolSummary() string {
 	var parts []string
 	for _, t := range b.tools {
@@ -420,7 +420,7 @@ func (b *Bot) Run(ctx context.Context) error {
 		backoff = time.Second
 		var updates []telegram.Update
 		if err := json.Unmarshal(raw, &updates); err != nil {
-			ui.Warning("Telegram sent updates lobsta can't read: %v", err)
+			ui.Warning("Telegram sent updates hold can't read: %v", err)
 			continue
 		}
 		allowed := b.access.Allowed()
@@ -460,11 +460,11 @@ func (b *Bot) janitor(ctx context.Context) {
 	}
 }
 
-// checkForUpdates looks once a day, for /status and the log (lobsta can run for weeks).
+// checkForUpdates looks once a day, for /status and the log (hold can run for weeks).
 func (b *Bot) checkForUpdates(ctx context.Context) {
 	for {
 		if newer := update.Available(b.cfg.Home, 3*time.Second, false); newer != "" {
-			ui.Info("lobsta %s is out: stop lobsta, run  %s, start it again", newer, update.Command)
+			ui.Info("hold %s is out: stop hold, run  %s, start it again", newer, update.Command)
 		}
 		select {
 		case <-ctx.Done():

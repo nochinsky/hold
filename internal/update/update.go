@@ -1,4 +1,4 @@
-// Package update tells whether a newer lobsta is out. It asks GitHub at most once a day and
+// Package update tells whether a newer hold is out. It asks GitHub at most once a day and
 // remembers the answer in <home>/update-check. It only tells: updating stays your choice
 // (running the install command again).
 package update
@@ -15,18 +15,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/version"
 )
 
-// Command updates lobsta: the installer replaces the binary and keeps settings and chats.
-const Command = "curl -fsSL https://raw.githubusercontent.com/nochinsky/lobsta/main/install.sh | sh"
+// Command updates hold: the installer replaces the binary and keeps settings and chats.
+const Command = "curl -fsSL https://raw.githubusercontent.com/nochinsky/hold/main/install.sh | sh"
 
 // Day is how long an answer is kept.
 const Day = 24 * time.Hour
 
 // URL is GitHub's page for the latest release (tests use a fake one).
-var URL = "https://api.github.com/repos/nochinsky/lobsta/releases/latest"
+var URL = "https://api.github.com/repos/nochinsky/hold/releases/latest"
 
 var plain = regexp.MustCompile(`^\d+(\.\d+)*$`)
 

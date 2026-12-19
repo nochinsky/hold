@@ -29,16 +29,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nochinsky/lobsta/data"
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/runes"
+	"github.com/nochinsky/hold/data"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/runes"
 )
 
 const (
-	label = "lobsta.sandbox"
+	label = "hold.sandbox"
 	// PublishedImage is built from data/Containerfile by .github/workflows/release.yml; its tag
 	// moves with config.DefaultImage's.
-	PublishedImage = "ghcr.io/nochinsky/lobsta-sandbox:2"
+	PublishedImage = "ghcr.io/nochinsky/hold-sandbox:2"
+
+	// lobsta's names, before 0.9: hold was called lobsta.
+	oldLabel          = "lobsta.sandbox"
+	oldImage          = "localhost/lobsta-sandbox:2"
+	oldPublishedImage = "ghcr.io/nochinsky/lobsta-sandbox:2"
 )
 
 // checkEvery is how often the workspace's size is checked while code runs.
@@ -72,7 +77,7 @@ func Firewall(resolvers []string) string {
 			fmt.Fprintf(&dns, "    %s daddr { %s } meta l4proto { udp, tcp } th dport 53 accept\n", fam.name, strings.Join(fam.addr, ", "))
 		}
 	}
-	return "table inet lobsta {\n  chain out {\n    type filter hook output priority 0; policy accept;\n" +
+	return "table inet hold {\n  chain out {\n    type filter hook output priority 0; policy accept;\n" +
 		"    oif \"lo\" accept\n" + dns.String() +
 		fmt.Sprintf("    ip daddr { %s } reject\n", strings.Join(blockedV4, ", ")) +
 		fmt.Sprintf("    ip6 daddr { %s } reject\n  }\n}\n", strings.Join(blockedV6, ", "))
@@ -178,7 +183,7 @@ func (b *Sandbox) Check() string {
 		return "Podman is not usable: " + short(r.err, 200)
 	}
 	if !b.ImagePresent() {
-		return fmt.Sprintf("sandbox image %s is missing; run: lobsta sandbox build", b.Config.Image)
+		return fmt.Sprintf("sandbox image %s is missing; run: hold sandbox build", b.Config.Image)
 	}
 	return ""
 }
@@ -205,7 +210,7 @@ func (b *Sandbox) InstallImage() error {
 			return stream(false, "tag", PublishedImage, b.Config.Image)
 		}
 	}
-	dir, err := os.MkdirTemp("", "lobsta-sandbox-")
+	dir, err := os.MkdirTemp("", "hold-sandbox-")
 	if err != nil {
 		return err
 	}
@@ -219,7 +224,7 @@ func (b *Sandbox) InstallImage() error {
 var unsafeName = regexp.MustCompile(`[^a-zA-Z0-9_.-]`)
 
 // Name is the container's name for a conversation's key.
-func Name(key string) string { return "lobsta-" + unsafeName.ReplaceAllString(key, "-") }
+func Name(key string) string { return "hold-" + unsafeName.ReplaceAllString(key, "-") }
 
 var nameserver = regexp.MustCompile(`(?m)^nameserver\s+(\S+)`)
 
@@ -281,7 +286,7 @@ func (b *Sandbox) Ensure(key, workspace string) (string, error) {
 			problem = err.Error()
 		}
 		return "", fmt.Errorf("cannot set up the sandbox's firewall (%s); "+
-			"rebuild the image with: lobsta sandbox build", problem)
+			"rebuild the image with: hold sandbox build", problem)
 	}
 	return name, nil
 }
@@ -440,7 +445,7 @@ func (b *Sandbox) RemoveIdle() {
 	}
 }
 
-// RemoveAll removes every lobsta container.
+// RemoveAll removes every hold container.
 func (b *Sandbox) RemoveAll() {
 	r, err := b.podman(time.Minute, nil, "ps", "-aq", "--filter", "label="+label)
 	if ids := strings.Fields(string(r.out)); err == nil && len(ids) > 0 {
@@ -449,6 +454,28 @@ func (b *Sandbox) RemoveAll() {
 	b.usedMu.Lock()
 	clear(b.lastUsed)
 	b.usedMu.Unlock()
+}
+
+// FromLobsta removes lobsta's containers and gives its image this sandbox's name, so it isn't
+// downloaded again (hold was called lobsta before 0.9). Only once lobsta is stopped. Problems
+// are left alone: without the image, setup gets it again.
+func (b *Sandbox) FromLobsta() {
+	r, err := b.podman(time.Minute, nil, "ps", "-aq", "--filter", "label="+oldLabel)
+	if ids := strings.Fields(string(r.out)); err == nil && len(ids) > 0 {
+		b.podman(2*time.Minute, nil, append([]string{"rm", "-f"}, ids...)...)
+	}
+	if r, err := b.podman(time.Minute, nil, "image", "exists", oldImage); err != nil || r.code != 0 {
+		return
+	}
+	if !b.ImagePresent() {
+		b.podman(time.Minute, nil, "tag", oldImage, b.Config.Image)
+	}
+	if !b.ImagePresent() {
+		return // keep the old one rather than lose it
+	}
+	for _, name := range []string{oldImage, oldPublishedImage} {
+		b.podman(time.Minute, nil, "rmi", name) // removes the name; the image goes only if no other has it
+	}
 }
 
 // Tools are python and send_file.

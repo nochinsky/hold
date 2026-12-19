@@ -1,12 +1,12 @@
-// Package config reads lobsta's configuration. Everything lives in one folder, LOBSTA_HOME
-// (default ~/.lobsta):
+// Package config reads hold's configuration. Everything lives in one folder, HOLD_HOME
+// (default ~/.hold):
 //
-//	~/.lobsta/
+//	~/.hold/
 //	  config.toml          models, search, sandbox, MCP servers (all options: data/config.example.toml)
 //	  telegram-token       bot token (private)
 //	  allowed-users        Telegram user IDs allowed to talk to the bot (written by /pair)
 //	  pairing-code         one-time code while nobody is paired
-//	  exa-key              optional Exa API key (written by lobsta setup)
+//	  exa-key              optional Exa API key (written by hold setup)
 //	  system.md            optional: replaces the built-in system prompt
 //	  chats/<chat>/        per-chat state and one folder per conversation
 package config
@@ -24,11 +24,11 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// ExaKey is the file in the home folder that holds the Exa API key; lobsta setup writes it.
+// ExaKey is the file in the home folder that holds the Exa API key; hold setup writes it.
 const ExaKey = "exa-key"
 
-// DefaultImage is the sandbox image this version of lobsta runs.
-const DefaultImage = "lobsta-sandbox:2"
+// DefaultImage is the sandbox image this version of hold runs.
+const DefaultImage = "hold-sandbox:2"
 
 // Error is a problem with the configuration, explained for the user.
 type Error struct{ Msg string }
@@ -71,7 +71,7 @@ type Search struct {
 	ExaAPIKey string // optional: without it Exa's free tier is rate-limited
 }
 
-// MCP is one [mcp_servers.NAME] table: an MCP server lobsta starts and talks to over its stdin
+// MCP is one [mcp_servers.NAME] table: an MCP server hold starts and talks to over its stdin
 // and stdout. The keys are Codex's, so a Codex table can be pasted as it is (other Codex keys are
 // ignored).
 type MCP struct {
@@ -79,7 +79,7 @@ type MCP struct {
 	Command      string
 	Args         []string
 	Env          map[string]string // set for the server (redacted like keys)
-	EnvVars      []string          // variables passed on from lobsta's environment, besides the basic ones
+	EnvVars      []string          // variables passed on from hold's environment, besides the basic ones
 	EnabledTools []string          // only these of its tools; empty: all
 	Note         string            // optional line for the system prompt
 }
@@ -144,16 +144,29 @@ func (c *Config) modelKeys() []string {
 	return keys
 }
 
-// Home is the data folder: $LOBSTA_HOME, or ~/.lobsta.
+// Home is the data folder: $HOLD_HOME, $LOBSTA_HOME (hold was called lobsta before 0.9), or
+// DefaultHome.
 func Home() string {
-	if h := os.Getenv("LOBSTA_HOME"); h != "" {
-		return ExpandUser(h)
+	for _, name := range []string{"HOLD_HOME", "LOBSTA_HOME"} {
+		if h := os.Getenv(name); h != "" {
+			return ExpandUser(h)
+		}
 	}
+	return DefaultHome()
+}
+
+// DefaultHome is ~/.hold.
+func DefaultHome() string { return filepath.Join(userHome(), ".hold") }
+
+// OldHome is ~/.lobsta, the data folder before 0.9, when hold was called lobsta.
+func OldHome() string { return filepath.Join(userHome(), ".lobsta") }
+
+func userHome() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		home = "."
+		return "."
 	}
-	return filepath.Join(home, ".lobsta")
+	return home
 }
 
 // ExpandUser replaces a leading ~ with the home folder.
@@ -218,7 +231,7 @@ func Load(home string) (*Config, error) {
 	path := filepath.Join(home, "config.toml")
 	text, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, errorf("no configuration at %s; run: lobsta setup", path)
+		return nil, errorf("no configuration at %s; run: hold setup", path)
 	}
 	if err != nil {
 		return nil, errorf("cannot read %s: %v", path, err)
@@ -240,7 +253,7 @@ func Load(home string) (*Config, error) {
 		return nil, err
 	}
 	if token == "" {
-		return nil, errorf("Telegram token is empty; run: lobsta setup")
+		return nil, errorf("Telegram token is empty; run: hold setup")
 	}
 
 	cfg := &Config{Home: home, TelegramToken: token, MaxSteps: 20}
@@ -257,7 +270,7 @@ func Load(home string) (*Config, error) {
 		cfg.Models = append(cfg.Models, m)
 	}
 	if len(cfg.Models) == 0 {
-		return nil, errorf("no [models.*] in config.toml; run: lobsta setup")
+		return nil, errorf("no [models.*] in config.toml; run: hold setup")
 	}
 
 	if cfg.Sandbox, err = sandbox(raw); err != nil {
@@ -388,7 +401,7 @@ func sandbox(raw table) (Sandbox, error) {
 			return sb, errorf("[sandbox] enabled must be true or false")
 		}
 	}
-	if image, ok := t["image"].(string); ok {
+	if image, ok := t["image"].(string); ok && image != "lobsta-sandbox:2" { // its name before 0.9
 		sb.Image = image
 	}
 	for key, dest := range map[string]*string{"memory": &sb.Memory, "disk": &sb.Disk} {

@@ -11,15 +11,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/runes"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/runes"
 )
 
 // MaxResult is how many characters of a tool's output the model gets (small models drown in more).
 const MaxResult = 6000
 
-// Turn is what a tool may use while lobsta handles one message.
+// Turn is what a tool may use while hold handles one message.
 type Turn struct {
 	ChatID     int64
 	Workspace  string // the conversation's workspace folder (/workspace in the sandbox)
@@ -57,7 +57,7 @@ type Tool struct {
 	Description string
 	Parameters  string // JSON schema; written out by hand to keep its key order
 	Run         func(args map[string]any, turn *Turn) (string, error)
-	Server      string // the MCP server it comes from; "" for lobsta's own
+	Server      string // the MCP server it comes from; "" for hold's own
 }
 
 // Schema is how the tool is described to the model.

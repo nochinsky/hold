@@ -9,19 +9,19 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/mcp"
-	"github.com/nochinsky/lobsta/internal/setup"
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/tools"
-	"github.com/nochinsky/lobsta/internal/ui"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/mcp"
+	"github.com/nochinsky/hold/internal/setup"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/tools"
+	"github.com/nochinsky/hold/internal/ui"
 )
 
 const mcpUsage = `usage:
-  lobsta mcp                                  list the MCP servers and check that they start
-  lobsta mcp add NAME [--env KEY=VALUE]... -- COMMAND [ARGUMENT]...
-                                              add one, e.g.: lobsta mcp add time -- uvx mcp-server-time
-  lobsta mcp remove NAME                      remove one
+  hold mcp                                  list the MCP servers and check that they start
+  hold mcp add NAME [--env KEY=VALUE]... -- COMMAND [ARGUMENT]...
+                                              add one, e.g.: hold mcp add time -- uvx mcp-server-time
+  hold mcp remove NAME                      remove one
 `
 
 // manyTools is where tool choice gets noticeably worse for small models.
@@ -46,7 +46,7 @@ func mcpCommand(home string, args []string) (int, error) {
 		fmt.Print(mcpUsage)
 		return 0, nil
 	}
-	fmt.Fprintf(os.Stderr, "lobsta mcp: unknown %q\n\n%s", args[0], mcpUsage)
+	fmt.Fprintf(os.Stderr, "hold mcp: unknown %q\n\n%s", args[0], mcpUsage)
 	return 2, nil
 }
 
@@ -86,7 +86,7 @@ func mcpList(home string) (int, error) {
 		return 1, err
 	}
 	if len(cfg.MCP) == 0 {
-		fmt.Println("No MCP servers. Add one with: lobsta mcp add NAME -- COMMAND")
+		fmt.Println("No MCP servers. Add one with: hold mcp add NAME -- COMMAND")
 		return 0, nil
 	}
 	servers, problems := startServers(cfg, func(ok bool, detail string) {
@@ -165,7 +165,7 @@ func mcpAdd(home string, args []string) (int, error) {
 		return 1, err
 	}
 	if slices.ContainsFunc(cfg.MCP, func(m config.MCP) bool { return m.Name == server.Name }) {
-		fmt.Fprintf(os.Stderr, "There is already an MCP server called %s (lobsta mcp remove %[1]s first).\n", server.Name)
+		fmt.Fprintf(os.Stderr, "There is already an MCP server called %s (hold mcp remove %[1]s first).\n", server.Name)
 		return 1, nil
 	}
 
@@ -194,12 +194,12 @@ func mcpAdd(home string, args []string) (int, error) {
 	for _, w := range toolWarnings(cfg, []*mcp.Server{s}, false) {
 		fmt.Println(ui.Row(ui.Warn(), "mcp", w))
 	}
-	fmt.Printf("Added to %s. Restart lobsta to use it.\n", path)
+	fmt.Printf("Added to %s. Restart hold to use it.\n", path)
 	return 0, nil
 }
 
 func mcpBadUsage(problem string) (int, error) {
-	fmt.Fprintf(os.Stderr, "lobsta mcp: %s\n\n%s", problem, mcpUsage)
+	fmt.Fprintf(os.Stderr, "hold mcp: %s\n\n%s", problem, mcpUsage)
 	return 2, nil
 }
 
@@ -222,12 +222,12 @@ func mcpRemove(home, name string) (int, error) {
 	}
 	cfg, err := config.Load(home)
 	if err == nil && slices.ContainsFunc(cfg.MCP, func(m config.MCP) bool { return m.Name == name }) {
-		err = fmt.Errorf("%s is still configured in a way lobsta can't remove", name)
+		err = fmt.Errorf("%s is still configured in a way hold can't remove", name)
 	}
 	if err != nil {
 		store.WriteAtomic(path, text, 0o600)
-		return 1, fmt.Errorf("%v; config.toml was left as it was: edit it with  lobsta config", err)
+		return 1, fmt.Errorf("%v; config.toml was left as it was: edit it with  hold config", err)
 	}
-	fmt.Printf("Removed %s (the old config is in config.toml.bak). Restart lobsta to apply it.\n", name)
+	fmt.Printf("Removed %s (the old config is in config.toml.bak). Restart hold to apply it.\n", name)
 	return 0, nil
 }

@@ -19,7 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/version"
 )
 
 // Addresses that are not the public internet: this computer, the local network, link-local

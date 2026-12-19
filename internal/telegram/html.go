@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/nochinsky/lobsta/internal/runes"
+	"github.com/nochinsky/hold/internal/runes"
 )
 
 var (

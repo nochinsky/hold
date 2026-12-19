@@ -1,4 +1,4 @@
-// Package evals is `lobsta eval`: it checks that a model works with lobsta, with realistic
+// Package evals is `hold eval`: it checks that a model works with hold, with realistic
 // messages: whether it uses the right tool (or none) and gets the answer.
 //
 // Each case runs in a fresh throwaway conversation with the real tools (search, sandbox), but
@@ -23,13 +23,13 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/nochinsky/lobsta/data"
-	"github.com/nochinsky/lobsta/internal/agent"
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/mcp"
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/tools"
+	"github.com/nochinsky/hold/data"
+	"github.com/nochinsky/hold/internal/agent"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/mcp"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/tools"
 )
 
 // Case is one [[case]] of evals.toml (its header documents the fields).
@@ -251,7 +251,7 @@ func Run(cfg *config.Config, modelName string, only []string, runs int) int {
 	set, _ := tools.WithMCP(tools.Build(cfg, box), mcp.Running(servers))
 	all, err := Cases()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "lobsta: evals.toml:", err)
+		fmt.Fprintln(os.Stderr, "hold: evals.toml:", err)
 		return 1
 	}
 	var cases []Case
@@ -267,9 +267,9 @@ func Run(cfg *config.Config, modelName string, only []string, runs int) int {
 	} else {
 		fmt.Printf("%d cases\n\n", len(cases))
 	}
-	tmp, err := os.MkdirTemp("", "lobsta-eval-")
+	tmp, err := os.MkdirTemp("", "hold-eval-")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "lobsta:", err)
+		fmt.Fprintln(os.Stderr, "hold:", err)
 		return 1
 	}
 	defer os.RemoveAll(tmp)

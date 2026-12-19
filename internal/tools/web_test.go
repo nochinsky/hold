@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/ui"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/ui"
 )
 
 type exaCall struct {
@@ -123,7 +123,7 @@ func TestRateLimitIsRetried(t *testing.T) {
 
 func TestRateLimitHintOnlyWithoutAKey(t *testing.T) {
 	withFakeExa(t)
-	if _, err := exa(t, "busy", ""); err == nil || !strings.Contains(err.Error(), "HTTP 429") || !strings.Contains(err.Error(), "lobsta setup") {
+	if _, err := exa(t, "busy", ""); err == nil || !strings.Contains(err.Error(), "HTTP 429") || !strings.Contains(err.Error(), "hold setup") {
 		t.Errorf("no key: %v", err)
 	}
 	if _, err := exa(t, "web_search_exa", "busy"); err == nil || !strings.HasSuffix(err.Error(), "HTTP 429 (rate limit)") {
@@ -240,12 +240,12 @@ func TestRateLimitPausesSearchAndTellsTheModel(t *testing.T) {
 	var calls []string
 	w := webWith(func(tool string, _ map[string]any) (string, error) {
 		calls = append(calls, tool)
-		return "", errors.New("Exa returned HTTP 429 (free tier's rate limit: add a free Exa key with  lobsta setup)")
+		return "", errors.New("Exa returned HTTP 429 (free tier's rate limit: add a free Exa key with  hold setup)")
 	}, func(string) (string, error) { return "page text", nil })
 	if out, _ := w.search(map[string]any{"query": "q"}, nil); out != Unavailable {
 		t.Errorf("first: %q", out)
 	}
-	if !strings.Contains(log.String(), "rate limit") || strings.Contains(Unavailable, "lobsta setup") {
+	if !strings.Contains(log.String(), "rate limit") || strings.Contains(Unavailable, "hold setup") {
 		t.Errorf("log %q: the hint is for the user, not the model", log.String())
 	}
 	if out, _ := w.search(map[string]any{"query": "q"}, nil); out != Unavailable {

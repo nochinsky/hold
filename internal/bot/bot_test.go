@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/fake"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/telegram"
-	"github.com/nochinsky/lobsta/internal/tools"
-	"github.com/nochinsky/lobsta/internal/ui"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/fake"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/telegram"
+	"github.com/nochinsky/hold/internal/tools"
+	"github.com/nochinsky/hold/internal/ui"
 )
 
 const user, stranger = 111, 222

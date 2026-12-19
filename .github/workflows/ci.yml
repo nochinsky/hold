@@ -23,15 +23,15 @@ jobs:
         run: go test -race ./...
       - name: Build and run the command
         run: |
-          CGO_ENABLED=0 go build -trimpath -o lobsta .
-          ./lobsta --version
-          ./lobsta --help
+          CGO_ENABLED=0 go build -trimpath -o hold .
+          ./hold --version
+          ./hold --help
 
   sandbox-image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - name: Build the sandbox image
-        run: podman build -t lobsta-sandbox:ci data
+        run: podman build -t hold-sandbox:ci data
       - name: Smoke test
-        run: podman run --rm lobsta-sandbox:ci python -c "import numpy, pandas, matplotlib, scipy, sympy, requests, openpyxl; print('ok')"
+        run: podman run --rm hold-sandbox:ci python -c "import numpy, pandas, matplotlib, scipy, sympy, requests, openpyxl; print('ok')"

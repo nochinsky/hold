@@ -1,4 +1,4 @@
-// Package data holds the files lobsta ships inside its binary: the sandbox's Containerfile,
+// Package data holds the files hold ships inside its binary: the sandbox's Containerfile,
 // the eval cases and the documented example configuration.
 package data
 

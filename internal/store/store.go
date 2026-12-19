@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/llm"
+	"github.com/nochinsky/hold/internal/llm"
 )
 
 var conversationID = regexp.MustCompile(`^\d{8}-\d{6}$`)

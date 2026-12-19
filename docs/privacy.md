@@ -4,9 +4,9 @@
 
 - Only paired Telegram accounts, and only in private chats. Groups are ignored; other people
   get no reply.
-- The first account pairs during `lobsta setup`: you press Start in the bot's chat, setup
+- The first account pairs during `hold setup`: you press Start in the bot's chat, setup
   shows the name of the account that wrote, and you confirm it's yours. If you skip that, a
-  one-time 8-character code is shown when lobsta starts and by `lobsta doctor`: send
+  one-time 8-character code is shown when hold starts and by `hold doctor`: send
   `/pair CODE` to the bot. Five wrong attempts replace the code. To add another account, send
   `/pair new` from a paired one.
 - **Your Telegram account is the key.** Turn on Telegram's two-step verification.
@@ -24,7 +24,7 @@
 
 The Python container:
 
-- sees only the conversation's folder, not your home folder, other conversations or lobsta's
+- sees only the conversation's folder, not your home folder, other conversations or hold's
   settings;
 - runs as your user, without extra privileges, with memory, CPU, process and time limits;
 - can write only to that folder, up to 5 GB (`disk`): the rest of its system is read-only;
@@ -43,7 +43,7 @@ on pages you don't trust.
 
 With MCP servers, a page, or text the servers return that others wrote (such as AniList
 reviews), could also steer the model into using their tools: changing or deleting things in
-the accounts they reach. lobsta doesn't ask before a tool runs. Give the model only the tools
+the accounts they reach. hold doesn't ask before a tool runs. Give the model only the tools
 you'd let it use unsupervised (`enabled_tools`, see
 [Configuration](configuration.md#mcp-servers)), and add only servers you trust: they are
 programs running as you. Every paired Telegram account can use them.
@@ -53,20 +53,20 @@ programs running as you. Every paired Telegram account can use them.
 - **Telegram** carries every message and file exchanged with the bot. Bot chats are not
   end-to-end encrypted.
 - **Exa**, the search provider, sees search queries and the pages the model reads. When Exa
-  can't read a page, lobsta downloads it directly, and that site sees your IP address.
+  can't read a page, hold downloads it directly, and that site sees your IP address.
 - **Your model provider**, only if you use a cloud API. With a local server, conversations
   stay on your computer.
-- **GitHub** (api.github.com), once a day: lobsta asks for its latest release, to tell you
+- **GitHub** (api.github.com), once a day: hold asks for its latest release, to tell you
   about updates. Nothing about you or your conversations is sent.
 - Whatever code in the Python container downloads or sends.
 - Whatever the MCP servers you added send, to the services they work with.
 
 ## On your disk
 
-`~/.lobsta` holds the bot token, paired accounts, API keys, conversations and files, as plain
+`~/.hold` holds the bot token, paired accounts, API keys, conversations and files, as plain
 files. Setup makes the folder and secret files readable only by you. The terminal log never
 shows message text, and it hides the token, API keys and MCP servers' `env` values (of 8
-characters or more). What an MCP server writes to its error output is never logged (lobsta
+characters or more). What an MCP server writes to its error output is never logged (hold
 shows its last line when the server fails). `/deleteall` in Telegram deletes your conversations
 and their files from this folder; Telegram keeps its copy of the chat until you clear it there.
 

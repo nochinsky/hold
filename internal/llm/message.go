@@ -7,7 +7,7 @@ import (
 )
 
 // Message is one message of a conversation, in the OpenAI chat format (as history.jsonl
-// stores it). Role "summary" is lobsta's own: a summary of the messages before From.
+// stores it). Role "summary" is hold's own: a summary of the messages before From.
 type Message struct {
 	Role             string     `json:"role"`
 	Content          Content    `json:"content"`
@@ -74,7 +74,7 @@ func (c *Content) UnmarshalJSON(data []byte) error {
 // Part is one part of a message's content.
 //
 //	{"type": "text", "text": ...}
-//	{"type": "image_file", "path": "workspace/photo.jpg"}   (lobsta's: a file in the conversation)
+//	{"type": "image_file", "path": "workspace/photo.jpg"}   (hold's: a file in the conversation)
 //	{"type": "image_url", "image_url": {"url": "data:..."}}  (as sent to the model)
 type Part struct {
 	Type     string    `json:"type"`

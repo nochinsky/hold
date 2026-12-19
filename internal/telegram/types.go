@@ -1,6 +1,6 @@
 package telegram
 
-// The parts of the Bot API's objects that lobsta reads.
+// The parts of the Bot API's objects that hold reads.
 
 type Update struct {
 	UpdateID                 int64          `json:"update_id"`

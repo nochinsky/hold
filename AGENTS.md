@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Guidance for coding agents (Claude Code, Codex, Pi, …) working on lobsta.
+Guidance for coding agents (Claude Code, Codex, Pi, …) working on hold.
 
 ## What this is
 
 A self-hosted Telegram assistant for OpenAI-compatible models, run as a foreground command
-(`lobsta`), with web search and a rootless Podman Python sandbox per conversation. One static
+(`hold`), with web search and a rootless Podman Python sandbox per conversation. One static
 Go binary. Read `README.md` and `docs/architecture.md` first.
 
 ## Commands
@@ -20,7 +20,7 @@ go run .                                        # run the bot (foreground)
 ```
 
 Linux only (Windows users run it in WSL2). The maintainer develops on Arch Linux; there the
-`lobsta` command is the released version: run the checkout with `go run .`, not `lobsta`.
+`hold` command is the released version: run the checkout with `go run .`, not `hold`.
 
 ## Rules
 
@@ -32,20 +32,20 @@ Linux only (Windows users run it in WSL2). The maintainer develops on Arch Linux
   `internal/tools/sandbox.go` (rootless Podman; Docker is not supported). Tools must not reach
   outside the conversation's workspace. The sandbox has internet on purpose; don't add an option
   to disable it. The one exception is MCP servers (`internal/mcp`): programs the user installed
-  and added with `lobsta mcp add`, never chosen by the model.
+  and added with `hold mcp add`, never chosen by the model.
 - **Tools and prompt are measured.** Keep the tool set minimal and non-overlapping. Any change
-  to a tool description, a tool's output or the system prompt needs `lobsta eval` before and
+  to a tool description, a tool's output or the system prompt needs `hold eval` before and
   after (`-runs 3` for the cases it touches: answers vary between runs), and a new behaviour
-  needs a case in `data/evals.toml`. Thinking and sampling belong to the server, not to lobsta.
-- **Secrets:** never print, log, commit or paste `~/.lobsta/telegram-token`, API keys or
+  needs a case in `data/evals.toml`. Thinking and sampling belong to the server, not to hold.
+- **Secrets:** never print, log, commit or paste `~/.hold/telegram-token`, API keys or
   `allowed-users`. Log lines go through `ui`'s redaction; never log message text.
-- **State is plain files** under `LOBSTA_HOME`. Changing a file format needs backward-compatible
+- **State is plain files** under `HOLD_HOME`. Changing a file format needs backward-compatible
   reading of the old one.
 - **Cancellation is a context.** `/stop` cancels the turn's context: model requests, Exa calls
   and sandbox code all end with it. Don't add another stop mechanism.
 - **Tests:** add a unit test for logic changes. Network-free fakes: the OpenAI server and
   Telegram in `internal/fake`, Podman in `internal/tools/sandbox_test.go` (the test binary
-  plays it). Tests must not touch `~/.lobsta`.
+  plays it). Tests must not touch `~/.hold`.
 - **Releases:** bump `Version` in `internal/version/version.go`, add a `CHANGELOG.md` entry,
   tag `vX.Y.Z` (the release workflow checks they match, builds the binaries and publishes them).
   A Containerfile change needs a new image tag in `internal/config` (`DefaultImage`),

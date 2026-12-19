@@ -3,6 +3,21 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 minor versions may change the config format (old formats keep loading where possible).
 
+## 0.9.0 — 2026-12-19
+
+### Changed
+- **lobsta is now called hold.** The command is `hold`, the data folder `~/.hold` (or
+  `HOLD_HOME`), the repository `nochinsky/hold`. Nothing else changes: same commands, Telegram
+  behaviour, tools and settings.
+  - The first time it starts, hold moves `~/.lobsta` to `~/.hold` (settings, bot token, paired
+    accounts, conversations), gives lobsta's sandbox image its new name so it isn't downloaded
+    again, and removes lobsta's sandbox containers. It refuses while lobsta is still running.
+  - `LOBSTA_HOME` still works, and `image = "lobsta-sandbox:2"` in `config.toml` means
+    hold's image.
+  - The installer removes the `lobsta` command and turns a `lobsta` systemd service into a
+    `hold` one (enabled if the old one was). The uninstaller also removes what's left of
+    lobsta.
+
 ## 0.8.1 — 2026-12-14
 
 ### Changed

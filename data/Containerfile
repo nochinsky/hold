@@ -1,6 +1,6 @@
-# lobsta sandbox: the Linux environment the model's python tool runs in (rootless Podman).
-# Build: lobsta sandbox build   (tag from config.toml, default lobsta-sandbox:2)
-# nftables: lobsta sets up the container's firewall with it (no local network) before code runs.
+# hold sandbox: the Linux environment the model's python tool runs in (rootless Podman).
+# Build: hold sandbox build   (tag from config.toml, default hold-sandbox:2)
+# nftables: hold sets up the container's firewall with it (no local network) before code runs.
 FROM python:3.13-slim
 
 RUN apt-get update \

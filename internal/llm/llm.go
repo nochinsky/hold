@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/runes"
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/runes"
+	"github.com/nochinsky/hold/internal/version"
 )
 
 // ErrCancelled: the request was stopped (/stop, or a conversation change).

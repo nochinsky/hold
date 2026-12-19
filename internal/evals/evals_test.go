@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/nochinsky/lobsta/internal/tools"
+	"github.com/nochinsky/hold/internal/tools"
 )
 
 func TestCasesAreValid(t *testing.T) {
@@ -27,7 +27,7 @@ func TestCasesAreValid(t *testing.T) {
 		if (c.Prompt != "") == (len(c.Turns) > 0) {
 			t.Errorf("%s: a prompt or turns, not both", c.Name)
 		}
-		for _, pattern := range []string{c.Answer, c.NotAnswer} { // Go's RE2 syntax, as lobsta eval matches them
+		for _, pattern := range []string{c.Answer, c.NotAnswer} { // Go's RE2 syntax, as hold eval matches them
 			if _, err := regexp.Compile("(?i)" + pattern); err != nil {
 				t.Errorf("%s: %v", c.Name, err)
 			}

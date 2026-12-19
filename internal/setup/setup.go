@@ -1,9 +1,9 @@
-// Package setup is `lobsta setup`: Telegram (token and pairing), a model, web search, the
+// Package setup is `hold setup`: Telegram (token and pairing), a model, web search, the
 // sandbox. It asks only what it can't find out itself: model servers are found on the usual
 // ports, the context length and vision are asked from the server, the owner pairs by
 // messaging the bot.
 //
-// It also has the environment checks `lobsta` and `lobsta doctor` share (NetworkHint, InWSL).
+// It also has the environment checks `hold` and `hold doctor` share (NetworkHint, InWSL).
 package setup
 
 import (
@@ -29,17 +29,17 @@ import (
 
 	"github.com/BurntSushi/toml"
 
-	"github.com/nochinsky/lobsta/internal/access"
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/telegram"
-	"github.com/nochinsky/lobsta/internal/tools"
-	"github.com/nochinsky/lobsta/internal/ui"
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/access"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/telegram"
+	"github.com/nochinsky/hold/internal/tools"
+	"github.com/nochinsky/hold/internal/ui"
+	"github.com/nochinsky/hold/internal/version"
 )
 
-// Options are `lobsta setup`'s flags (all but --yes are for scripts and tests).
+// Options are `hold setup`'s flags (all but --yes are for scripts and tests).
 type Options struct {
 	Home       string
 	TokenFile  string
@@ -51,12 +51,12 @@ type Options struct {
 	Vision     *bool
 	Search     string // exa | none
 	Yes        bool   // answer every question with its default
-	Starting   bool   // run by `lobsta` before it starts: no "start lobsta with" at the end
+	Starting   bool   // run by `hold` before it starts: no "start hold with" at the end
 }
 
 // ---------- environment ----------
 
-// InWSL tells whether lobsta runs in Windows' WSL.
+// InWSL tells whether hold runs in Windows' WSL.
 func InWSL() bool {
 	data, err := os.ReadFile("/proc/sys/kernel/osrelease")
 	return err == nil && strings.Contains(strings.ToLower(string(data)), "microsoft")
@@ -397,7 +397,7 @@ func (s *session) setupModel(taken map[string]bool) string {
 	baseURL := o.BaseURL
 	if len(found) == 0 && baseURL == "" {
 		fmt.Fprintln(p.out, "  No model server found on this computer. How to start one: "+
-			"https://github.com/nochinsky/lobsta/blob/main/docs/models.md")
+			"https://github.com/nochinsky/hold/blob/main/docs/models.md")
 	}
 	for baseURL == "" {
 		if len(found) > 0 {
@@ -546,9 +546,9 @@ func (s *session) pairNow(tg *telegram.Client, acc *access.Access, botName strin
 				fmt.Fprintf(p.out, "  %s couldn't save it: %v\n", ui.Bad(), err)
 				return false
 			}
-			tg.Call("getUpdates", telegram.P{"offset": offset, "timeout": 0}) // mark it read, so lobsta doesn't answer it later
+			tg.Call("getUpdates", telegram.P{"offset": offset, "timeout": 0}) // mark it read, so hold doesn't answer it later
 			tg.Call("sendMessage", telegram.P{"chat_id": m.Chat.ID,
-				"text": "Connected. I'll answer once lobsta is running on your computer."})
+				"text": "Connected. I'll answer once hold is running on your computer."})
 			fmt.Fprintf(p.out, "  %s connected: only you can use @%s\n", ui.OK(), botName)
 			return true
 		}
@@ -559,7 +559,7 @@ func (s *session) pairNow(tg *telegram.Client, acc *access.Access, botName strin
 // <home>/exa-key.
 func (s *session) setupExa() bool {
 	p := s.p
-	fmt.Fprintln(p.out, "  lobsta searches the web with Exa. Without a key it uses Exa's free tier, which is rate-limited")
+	fmt.Fprintln(p.out, "  hold searches the web with Exa. Without a key it uses Exa's free tier, which is rate-limited")
 	fmt.Fprintln(p.out, "  (searches fail with HTTP 429 at busy times). A free key avoids that: https://dashboard.exa.ai/api-keys")
 	for {
 		key := p.secret("  Exa API key (Enter to skip): ")
@@ -579,9 +579,9 @@ func (s *session) setupExa() bool {
 			}
 			// a real key; the account has no credits (yet)
 			note = fmt.Sprintf("  %s the key is valid, but your Exa account has no credits (see Billing at\n"+
-				"    https://dashboard.exa.ai). Until it has some, lobsta searches with the free tier.", ui.Warn())
+				"    https://dashboard.exa.ai). Until it has some, hold searches with the free tier.", ui.Warn())
 		}
-		text := "# Exa API key for lobsta's web search. Private.\n" + key + "\n"
+		text := "# Exa API key for hold's web search. Private.\n" + key + "\n"
 		if err := store.WriteAtomic(filepath.Join(s.o.Home, config.ExaKey), []byte(text), 0o600); err != nil {
 			fmt.Fprintf(p.err, "  %s couldn't save it: %v\n", ui.Bad(), err)
 			return false
@@ -593,7 +593,7 @@ func (s *session) setupExa() bool {
 
 var tokenPattern = regexp.MustCompile(`^\d+:[A-Za-z0-9_-]{30,}$`) // a Telegram bot token
 
-// Run is `lobsta setup`; it returns the exit code.
+// Run is `hold setup`; it returns the exit code.
 func Run(o Options) int {
 	s := &session{o: o, p: newPrompt(os.Stdin, os.Stdout, os.Stderr)}
 	s.p.defaults = o.Yes
@@ -604,12 +604,12 @@ func (s *session) run() int {
 	p, o := s.p, s.o
 	home := o.Home
 	if err := os.MkdirAll(home, 0o700); err != nil {
-		fmt.Fprintf(p.err, "lobsta: cannot create %s: %v\n", home, err)
+		fmt.Fprintf(p.err, "hold: cannot create %s: %v\n", home, err)
 		return 1
 	}
 	os.Chmod(home, 0o700)
 	configFile := filepath.Join(home, "config.toml")
-	fmt.Fprintf(p.out, "%s  %s\n\n", ui.Paint("lobsta setup", "1"), ui.Paint("everything is saved in "+home, "2"))
+	fmt.Fprintf(p.out, "%s  %s\n\n", ui.Paint("hold setup", "1"), ui.Paint("everything is saved in "+home, "2"))
 
 	if _, err := os.Stat(configFile); err == nil && !o.Yes {
 		what := p.choose("Already configured. What now", []string{"add a model", "add an Exa key (web search without rate limits)",
@@ -637,14 +637,14 @@ func (s *session) run() int {
 				_, err = config.Load(home)
 			}
 			if err != nil {
-				fmt.Fprintf(p.err, "lobsta: %v\n", err)
+				fmt.Fprintf(p.err, "hold: %v\n", err)
 				return 1
 			}
-			fmt.Fprintln(p.out, "Added. Restart lobsta to use it (/model in Telegram).")
+			fmt.Fprintln(p.out, "Added. Restart hold to use it (/model in Telegram).")
 			return 0
 		case 1:
 			if s.setupExa() {
-				fmt.Fprintln(p.out, "Saved. Restart lobsta to use it.")
+				fmt.Fprintln(p.out, "Saved. Restart hold to use it.")
 			}
 			return 0
 		case 3:
@@ -652,7 +652,7 @@ func (s *session) run() int {
 		}
 		backup := filepath.Join(home, "config.toml.bak")
 		if err := os.Rename(configFile, backup); err != nil {
-			fmt.Fprintf(p.err, "lobsta: %v\n", err)
+			fmt.Fprintf(p.err, "hold: %v\n", err)
 			return 1
 		}
 		fmt.Fprintf(p.out, "(old config saved as %s)\n\n", backup)
@@ -694,7 +694,7 @@ func (s *session) run() int {
 		}
 		text := fmt.Sprintf("# Telegram bot token for @%s. Private.\n%s\n", name, token)
 		if err := store.WriteAtomic(tokenFile, []byte(text), 0o600); err != nil {
-			fmt.Fprintf(p.err, "lobsta: %v\n", err)
+			fmt.Fprintf(p.err, "hold: %v\n", err)
 			return 1
 		}
 		fmt.Fprintf(p.out, "  %s @%s\n", ui.OK(), name)
@@ -712,7 +712,7 @@ func (s *session) run() int {
 		fmt.Fprintln(p.out, "\n"+ui.Paint("2/4 Model", "1"))
 		section := s.setupModel(nil)
 		if section == "" {
-			fmt.Fprintln(p.err, "No model configured; run lobsta setup again when your model server is ready.")
+			fmt.Fprintln(p.err, "No model configured; run hold setup again when your model server is ready.")
 			return 1
 		}
 		if search == "exa" {
@@ -720,7 +720,7 @@ func (s *session) run() int {
 			if _, err := os.Stat(filepath.Join(home, config.ExaKey)); err == nil {
 				fmt.Fprintf(p.out, "  %s key already saved\n", ui.OK())
 			} else if o.Yes || !p.tty {
-				fmt.Fprintln(p.out, "  free tier (add a free key later with: lobsta setup)")
+				fmt.Fprintln(p.out, "  free tier (add a free key later with: hold setup)")
 			} else {
 				s.setupExa()
 			}
@@ -729,23 +729,23 @@ func (s *session) run() int {
 		problem := box.Check()
 		usable := problem == "" || strings.Contains(problem, "image")
 		text := strings.Join([]string{
-			"# lobsta configuration. All options: https://github.com/nochinsky/lobsta/blob/main/data/config.example.toml",
+			"# hold configuration. All options: https://github.com/nochinsky/hold/blob/main/data/config.example.toml",
 			"", "[telegram]", `token_file = "telegram-token"`, "", section,
 			"[search]", "provider = " + tomlString(search), "",
 			"[sandbox]", "enabled = " + strconv.FormatBool(usable), ""}, "\n")
 		if err := store.WriteAtomic(configFile, []byte(text), 0o600); err != nil {
-			fmt.Fprintf(p.err, "lobsta: %v\n", err)
+			fmt.Fprintf(p.err, "hold: %v\n", err)
 			return 1
 		}
 		if _, err := config.Load(home); err != nil {
-			fmt.Fprintf(p.err, "lobsta: %v\n", err)
+			fmt.Fprintf(p.err, "hold: %v\n", err)
 			return 1
 		}
 
 		fmt.Fprintln(p.out, "\n"+ui.Paint("4/4 Python sandbox (Podman)", "1"))
 		switch {
 		case !usable:
-			fmt.Fprintf(p.out, "  %s %s\n  Without a sandbox, lobsta uses a simple calculator instead of Python.\n", ui.Warn(), problem)
+			fmt.Fprintf(p.out, "  %s %s\n  Without a sandbox, hold uses a simple calculator instead of Python.\n", ui.Warn(), problem)
 		case problem != "":
 			fmt.Fprintln(p.out, "  Getting the sandbox image (one time, ~1 GB; Ctrl+C skips)…")
 			interrupt := make(chan os.Signal, 1)
@@ -753,7 +753,7 @@ func (s *session) run() int {
 			err := box.InstallImage()
 			signal.Stop(interrupt)
 			if err != nil {
-				fmt.Fprintf(p.out, "  %s no sandbox image yet; get it later with: lobsta sandbox build\n", ui.Warn())
+				fmt.Fprintf(p.out, "  %s no sandbox image yet; get it later with: hold sandbox build\n", ui.Warn())
 			} else {
 				fmt.Fprintf(p.out, "  %s sandbox ready\n", ui.OK())
 			}
@@ -762,11 +762,11 @@ func (s *session) run() int {
 		}
 	}
 
-	fmt.Fprintln(p.out, "\nDone. Change settings with `lobsta config`; add models or an Exa key with `lobsta setup`.")
+	fmt.Fprintln(p.out, "\nDone. Change settings with `hold config`; add models or an Exa key with `hold setup`.")
 	if o.Starting {
 		return 0
 	}
-	fmt.Fprintln(p.out, "Start lobsta with:  lobsta")
+	fmt.Fprintln(p.out, "Start hold with:  hold")
 	if code, _ := acc.EnsureCode(); code != "" {
 		if name == "" {
 			name = "your bot"

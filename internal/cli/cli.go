@@ -1,12 +1,12 @@
-// Package cli is lobsta's command line.
+// Package cli is hold's command line.
 //
-//	lobsta            run the bot in this terminal (Ctrl+C stops); runs setup first if needed
-//	lobsta setup      configure Telegram, a model, web search and the sandbox
-//	lobsta doctor     check everything and explain how to fix problems
-//	lobsta eval       check that a model works with lobsta (realistic messages)
-//	lobsta config     open the configuration in your editor (--path: print its path)
-//	lobsta mcp        list, add and remove MCP servers (their tools join lobsta's)
-//	lobsta sandbox    build the sandbox image / remove sandbox containers
+//	hold            run the bot in this terminal (Ctrl+C stops); runs setup first if needed
+//	hold setup      configure Telegram, a model, web search and the sandbox
+//	hold doctor     check everything and explain how to fix problems
+//	hold eval       check that a model works with hold (realistic messages)
+//	hold config     open the configuration in your editor (--path: print its path)
+//	hold mcp        list, add and remove MCP servers (their tools join hold's)
+//	hold sandbox    build the sandbox image / remove sandbox containers
 package cli
 
 import (
@@ -24,21 +24,21 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/access"
-	"github.com/nochinsky/lobsta/internal/bot"
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/evals"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/mcp"
-	"github.com/nochinsky/lobsta/internal/setup"
-	"github.com/nochinsky/lobsta/internal/telegram"
-	"github.com/nochinsky/lobsta/internal/tools"
-	"github.com/nochinsky/lobsta/internal/ui"
-	"github.com/nochinsky/lobsta/internal/update"
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/access"
+	"github.com/nochinsky/hold/internal/bot"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/evals"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/mcp"
+	"github.com/nochinsky/hold/internal/setup"
+	"github.com/nochinsky/hold/internal/telegram"
+	"github.com/nochinsky/hold/internal/tools"
+	"github.com/nochinsky/hold/internal/ui"
+	"github.com/nochinsky/hold/internal/update"
+	"github.com/nochinsky/hold/internal/version"
 )
 
-const usage = `usage: lobsta [--home PATH] [command]
+const usage = `usage: hold [--home PATH] [command]
 
 Your own AI assistant on Telegram, with any OpenAI-compatible model.
 Run without a command to start it.
@@ -46,24 +46,24 @@ Run without a command to start it.
 commands:
   setup      configure Telegram, a model, web search and the sandbox
   doctor     check everything and explain how to fix problems
-  eval       check that a model works with lobsta
+  eval       check that a model works with hold
              [--model NAME] [--only CASE,...] [--runs N]
   config     open config.toml in your editor [--path: only print its path]
   mcp        list the MCP servers; add one: mcp add NAME -- COMMAND; remove one: mcp remove NAME
   sandbox    build the sandbox image, or remove its containers: sandbox build | clean
 
 options:
-  --home PATH   data folder (default %s; env LOBSTA_HOME)
+  --home PATH   data folder (default %s; env HOLD_HOME)
   --version     show the version
 `
 
 // Main runs the command line and returns the exit code.
 func Main(args []string) int {
 	if runtime.GOOS != "linux" {
-		fmt.Fprintln(os.Stderr, "lobsta runs on Linux. On Windows, run it inside WSL2: see docs/windows.md.")
+		fmt.Fprintln(os.Stderr, "hold runs on Linux. On Windows, run it inside WSL2: see docs/windows.md.")
 		return 1
 	}
-	global := flag.NewFlagSet("lobsta", flag.ContinueOnError)
+	global := flag.NewFlagSet("hold", flag.ContinueOnError)
 	global.SetOutput(io.Discard)
 	home := global.String("home", config.Home(), "")
 	showVersion := global.Bool("version", false, "")
@@ -72,22 +72,28 @@ func Main(args []string) int {
 			fmt.Printf(usage, config.Home())
 			return 0
 		}
-		fmt.Fprintf(os.Stderr, "lobsta: %v\n\n"+usage, err, config.Home())
+		fmt.Fprintf(os.Stderr, "hold: %v\n\n"+usage, err, config.Home())
 		return 2
 	}
 	if *showVersion {
-		fmt.Println("lobsta " + version.Version)
+		fmt.Println("hold " + version.Version)
 		return 0
 	}
 	h, err := filepath.Abs(config.ExpandUser(*home))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "lobsta: %v\n", err)
+		fmt.Fprintf(os.Stderr, "hold: %v\n", err)
 		return 1
 	}
 	rest := global.Args()
 	command := ""
 	if len(rest) > 0 {
 		command, rest = rest[0], rest[1:]
+	}
+	if command != "help" {
+		if err := fromLobsta(h, tools.NewSandbox(config.DefaultSandbox())); err != nil {
+			fmt.Fprintf(os.Stderr, "hold: %v\n", err)
+			return 1
+		}
 	}
 	var code int
 	switch command {
@@ -114,18 +120,18 @@ func Main(args []string) int {
 		return badUsage("unknown command " + command)
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "lobsta: %v\n", err)
+		fmt.Fprintf(os.Stderr, "hold: %v\n", err)
 		return 1
 	}
 	return code
 }
 
 func badUsage(problem string) int {
-	fmt.Fprintf(os.Stderr, "lobsta: %s\n\n"+usage, problem, config.Home())
+	fmt.Fprintf(os.Stderr, "hold: %s\n\n"+usage, problem, config.Home())
 	return 2
 }
 
-// flags parses a command's flags, reporting problems like the rest of lobsta.
+// flags parses a command's flags, reporting problems like the rest of hold.
 func flags(fs *flag.FlagSet, args []string) bool {
 	fs.SetOutput(os.Stderr)
 	return fs.Parse(args) == nil
@@ -135,7 +141,7 @@ func flags(fs *flag.FlagSet, args []string) bool {
 
 func run(home string) (int, error) {
 	if _, err := os.Stat(filepath.Join(home, "config.toml")); err != nil {
-		fmt.Print("No configuration yet — let's set lobsta up.\n\n")
+		fmt.Print("No configuration yet — let's set hold up.\n\n")
 		if code := setup.Run(setup.Options{Home: home, Starting: true}); code != 0 {
 			return code, nil
 		}
@@ -145,21 +151,21 @@ func run(home string) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	lock, err := os.OpenFile(filepath.Join(home, "lobsta.lock"), os.O_WRONLY|os.O_CREATE, 0o644)
+	lock, err := os.OpenFile(filepath.Join(home, "hold.lock"), os.O_WRONLY|os.O_CREATE, 0o644)
 	if err != nil {
 		return 1, err
 	}
 	defer lock.Close()
 	if syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
-		fmt.Fprintln(os.Stderr, "lobsta is already running (in another terminal, or as a service).")
+		fmt.Fprintln(os.Stderr, "hold is already running (in another terminal, or as a service).")
 		return 1, nil
 	}
 
-	fmt.Println(ui.Paint("lobsta "+version.Version, "1") + "\n")
+	fmt.Println(ui.Paint("hold "+version.Version, "1") + "\n")
 	tg := telegram.New(cfg.TelegramToken)
 	name, err := tg.Username()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, ui.Row(ui.Bad(), "telegram", fmt.Sprintf("%v: check your connection and the token (lobsta setup)", err)))
+		fmt.Fprintln(os.Stderr, ui.Row(ui.Bad(), "telegram", fmt.Sprintf("%v: check your connection and the token (hold setup)", err)))
 		return 1, nil
 	}
 	fmt.Println(ui.Row(ui.OK(), "telegram", "@"+name))
@@ -173,7 +179,7 @@ func run(home string) (int, error) {
 		case state == "key":
 			fmt.Println(ui.Row(ui.Warn(), "model", fmt.Sprintf("%s (%s): wants an API key", m.Name, m.BaseURL)))
 		default:
-			fmt.Println(ui.Row(ui.Warn(), "model", fmt.Sprintf("%s (%s): not reachable yet; lobsta will use it once it's up", m.Name, m.BaseURL)))
+			fmt.Println(ui.Row(ui.Warn(), "model", fmt.Sprintf("%s (%s): not reachable yet; hold will use it once it's up", m.Name, m.BaseURL)))
 		}
 	}
 	switch s := cfg.Search; {
@@ -182,7 +188,7 @@ func run(home string) (int, error) {
 	case s.ExaAPIKey != "":
 		fmt.Println(ui.Row(ui.OK(), "search", "Exa (your key)"))
 	default:
-		fmt.Println(ui.Row(ui.Warn(), "search", "Exa free tier, rate-limited; a free key avoids that: lobsta setup"))
+		fmt.Println(ui.Row(ui.Warn(), "search", "Exa free tier, rate-limited; a free key avoids that: hold setup"))
 	}
 	var box *tools.Sandbox
 	if cfg.Sandbox.Enabled {
@@ -209,7 +215,7 @@ func run(home string) (int, error) {
 		fmt.Println(ui.Row(ui.None, "pairing", fmt.Sprintf("send /pair %s to @%s in Telegram", code, name)))
 	}
 	if newer := update.Available(home, 2*time.Second, false); newer != "" {
-		fmt.Println(ui.Row(ui.Warn(), "update", fmt.Sprintf("lobsta %s is out: stop lobsta, run  %s  then start it again", newer, update.Command)))
+		fmt.Println(ui.Row(ui.Warn(), "update", fmt.Sprintf("hold %s is out: stop hold, run  %s  then start it again", newer, update.Command)))
 	}
 	fmt.Print("\nReady. Messages appear below; Ctrl+C stops.\n\n")
 
@@ -224,7 +230,7 @@ func run(home string) (int, error) {
 		fmt.Fprintf(os.Stderr, "\n%v\n", err)
 		return 1, nil
 	}
-	fmt.Println("\nlobsta stopped.")
+	fmt.Println("\nhold stopped.")
 	return 0, nil
 }
 
@@ -271,7 +277,7 @@ func doctor(home string) (int, error) {
 			where += " (mirrored networking)"
 		}
 	}
-	fmt.Println(ui.Paint("lobsta "+version.Version, "1") + "  " + ui.Paint(where, "2") + "\n")
+	fmt.Println(ui.Paint("hold "+version.Version, "1") + "  " + ui.Paint(where, "2") + "\n")
 	cfg, err := config.Load(home)
 	if err != nil {
 		line(bad, "config", err.Error())
@@ -281,14 +287,14 @@ func doctor(home string) (int, error) {
 	if name, err := telegram.New(cfg.TelegramToken).Username(); err == nil {
 		line(good, "telegram", "@"+name)
 	} else {
-		line(bad, "telegram", fmt.Sprintf("%v: check the token (lobsta setup) and your connection", err))
+		line(bad, "telegram", fmt.Sprintf("%v: check the token (hold setup) and your connection", err))
 	}
 	acc := access.New(home)
 	if n := len(acc.Allowed()); n > 0 {
 		line(good, "pairing", fmt.Sprintf("%d account(s) paired", n))
 	} else {
 		code, _ := acc.EnsureCode()
-		line(warn, "pairing", fmt.Sprintf("nobody paired yet: start lobsta and send /pair %s to the bot", code))
+		line(warn, "pairing", fmt.Sprintf("nobody paired yet: start hold and send /pair %s to the bot", code))
 	}
 	for _, m := range cfg.Models {
 		state, ids := llm.Probe(m.BaseURL, m.APIKey, 5*time.Second)
@@ -336,7 +342,7 @@ func doctor(home string) (int, error) {
 	}
 	switch newer := update.Available(home, 3*time.Second, false); {
 	case newer != "":
-		line(warn, "version", fmt.Sprintf("lobsta %s is out: %s", newer, update.Command))
+		line(warn, "version", fmt.Sprintf("hold %s is out: %s", newer, update.Command))
 	case update.Latest(home, 3*time.Second, true) != "":
 		line(good, "version", version.Version+" (newest)")
 	default:
@@ -353,7 +359,7 @@ func doctor(home string) (int, error) {
 // ---------- other commands ----------
 
 func setupCommand(home string, args []string) int {
-	fs := flag.NewFlagSet("lobsta setup", flag.ContinueOnError)
+	fs := flag.NewFlagSet("hold setup", flag.ContinueOnError)
 	o := setup.Options{Home: home}
 	fs.StringVar(&o.TokenFile, "token-file", "", "file with the bot token")
 	fs.StringVar(&o.BaseURL, "base-url", "", "model server address")
@@ -373,14 +379,14 @@ func setupCommand(home string, args []string) int {
 		o.Vision = &v
 	}
 	if o.Search != "" && o.Search != "exa" && o.Search != "none" {
-		fmt.Fprintln(os.Stderr, "lobsta setup: --search must be exa or none")
+		fmt.Fprintln(os.Stderr, "hold setup: --search must be exa or none")
 		return 2
 	}
 	return setup.Run(o)
 }
 
 func evalCommand(home string, args []string) (int, error) {
-	fs := flag.NewFlagSet("lobsta eval", flag.ContinueOnError)
+	fs := flag.NewFlagSet("hold eval", flag.ContinueOnError)
 	model := fs.String("model", "", "model name from config.toml (default: the first)")
 	only := fs.String("only", "", "comma-separated case names")
 	runs := fs.Int("runs", 1, "runs per case (3 tells a solid pass from a lucky one)")
@@ -401,7 +407,7 @@ func evalCommand(home string, args []string) (int, error) {
 }
 
 func configCommand(home string, args []string) (int, error) {
-	fs := flag.NewFlagSet("lobsta config", flag.ContinueOnError)
+	fs := flag.NewFlagSet("hold config", flag.ContinueOnError)
 	pathOnly := fs.Bool("path", false, "only print its path")
 	if !flags(fs, args) {
 		return 2, nil
@@ -412,7 +418,7 @@ func configCommand(home string, args []string) (int, error) {
 		return 0, nil
 	}
 	if _, err := os.Stat(path); err != nil {
-		fmt.Fprintln(os.Stderr, "No configuration yet: lobsta setup")
+		fmt.Fprintln(os.Stderr, "No configuration yet: hold setup")
 		return 1, nil
 	}
 	editor := os.Getenv("VISUAL")
@@ -446,7 +452,7 @@ func configCommand(home string, args []string) (int, error) {
 		fmt.Fprintf(os.Stderr, "Config problem: %v\n", err)
 		return 1, nil
 	}
-	fmt.Println("Config is valid. Restart lobsta to apply it.")
+	fmt.Println("Config is valid. Restart hold to apply it.")
 	return code, nil
 }
 
@@ -466,6 +472,6 @@ func sandboxCommand(home string, args []string) (int, error) {
 		return 0, nil
 	}
 	box.RemoveAll()
-	fmt.Println("Removed all lobsta sandbox containers (workspace files are kept).")
+	fmt.Println("Removed all hold sandbox containers (workspace files are kept).")
 	return 0, nil
 }

@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/mcp"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/mcp"
 )
 
 // validName is what OpenAI-compatible servers accept as a function's name.
@@ -43,7 +43,7 @@ func WithMCP[S MCPServer](s Set, servers []S) (Set, []string) {
 			case set.Has(t.Name):
 				other, _ := set.Get(t.Name)
 				warnings = append(warnings, fmt.Sprintf("%s: tool %s left out: %s has one by that name", cfg.Name, t.Name,
-					cmp.Or(other.Server, "lobsta")))
+					cmp.Or(other.Server, "hold")))
 			default:
 				set = append(set, mcpTool(server, t))
 			}

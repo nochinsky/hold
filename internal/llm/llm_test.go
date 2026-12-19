@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
+	"github.com/nochinsky/hold/internal/config"
 )
 
 func TestUsageFromLlamaCppTimingsOrStandardUsage(t *testing.T) {

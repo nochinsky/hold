@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/version"
 )
 
 // RichLimit: rich messages hold 32,768 characters; leave room for Telegram's own counting.

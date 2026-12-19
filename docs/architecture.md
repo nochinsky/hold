@@ -4,18 +4,18 @@
 
 | Package | Job |
 |---|---|
-| `main.go`, `internal/cli` | `lobsta` (run in the foreground, banner), `doctor`, `eval`, `config`, `mcp`, `sandbox` |
+| `main.go`, `internal/cli` | `hold` (run in the foreground, banner), `doctor`, `eval`, `config`, `mcp`, `sandbox` |
 | `internal/update` | Daily check of GitHub Releases for a newer version (cached in `update-check`); only tells |
-| `internal/setup` | `lobsta setup`: token and pairing, model (facts asked from the server), sandbox; environment checks |
+| `internal/setup` | `hold setup`: token and pairing, model (facts asked from the server), sandbox; environment checks |
 | `internal/bot` | Telegram long-poll loop, pairing gate, commands and buttons, one worker goroutine per chat |
 | `internal/agent` | System prompt; the loop model → tool calls → results → model …; compaction and history window; uploads |
 | `internal/llm` | OpenAI-compatible `/chat/completions` client; messages in the history's JSON format; requests end with their context |
-| `internal/config` | `~/.lobsta/config.toml` → models, search, sandbox, MCP servers |
+| `internal/config` | `~/.hold/config.toml` → models, search, sandbox, MCP servers |
 | `internal/store` | Conversations as folders (`history.jsonl` + `workspace/`); listing and switching; `WriteAtomic` (temp file + rename) for every file that is rewritten |
 | `internal/access` | `allowed-users` file and one-time pairing codes |
 | `internal/telegram` | Bot API client (JSON + multipart uploads), rich messages, Markdown → Telegram HTML (fallback), delivery retries |
-| `internal/evals` | `lobsta eval`: smoke test on realistic cases (`data/evals.toml`): tool choice and answers |
-| `internal/tools` | `web.go`, `page.go` (web_search, fetch: Exa, direct download), `sandbox.go` (python, send_file), `calc.go`, `mcp.go` (MCP servers' tools as lobsta tools) |
+| `internal/evals` | `hold eval`: smoke test on realistic cases (`data/evals.toml`): tool choice and answers |
+| `internal/tools` | `web.go`, `page.go` (web_search, fetch: Exa, direct download), `sandbox.go` (python, send_file), `calc.go`, `mcp.go` (MCP servers' tools as hold tools) |
 | `internal/mcp` | MCP client: starts `[mcp_servers.*]` programs, handshake, tool list, calls over stdio |
 | `internal/ui`, `internal/runes`, `internal/version` | Terminal output and the log (with secrets redacted), text cut by characters, the version |
 | `internal/fake` | Network-free model and Telegram servers for tests |
@@ -23,12 +23,12 @@
 
 ## Running
 
-`lobsta` runs in the foreground: it checks Telegram, each model server, search and the sandbox,
+`hold` runs in the foreground: it checks Telegram, each model server, search and the sandbox,
 prints a short banner, and logs one line per answered message (who, tools, time, model, and how
 much of what the model read the server took from its cache, when the server says).
 Ctrl+C or SIGTERM stops it and removes its sandbox containers. A lock file keeps a second copy
 from polling the same bot token (Telegram allows one poller; a conflict is reported clearly).
-Model servers may start before or after lobsta: an unreachable server only fails the messages
+Model servers may start before or after hold: an unreachable server only fails the messages
 sent to it, with a clear reply, until it is up. Keep it running with `tmux`/`screen` if needed,
 or as the optional systemd user service in the README: it logs to stdout without colours when
 that isn't a terminal, so the journal gets clean lines, and `Restart=on-failure` retries when the
@@ -71,7 +71,7 @@ network isn't up yet at boot.
 
 ## Harness design (conversation first)
 
-lobsta is a chat assistant that sometimes needs a tool, not an autonomous agent, and it is
+hold is a chat assistant that sometimes needs a tool, not an autonomous agent, and it is
 tuned so small local models work:
 
 - **Few, non-overlapping tools.** Tool-calling accuracy drops as tools are added, most for small
@@ -83,15 +83,15 @@ tuned so small local models work:
   cases: small talk and arithmetic, two runs each): tool rules first passed 9/10, tool rules
   last 7/10. Without "fetch reads a page in full" the model stopped reading pages for news and
   releases, and a research question took half the steps.
-  `~/.lobsta/system.md` replaces it for people who want their own. The date and time go on the
+  `~/.hold/system.md` replaces it for people who want their own. The date and time go on the
   latest user message instead (`[Sent Friday, 11 December 2026, 14:02 UTC+01:00]`, taken once
   per turn), so the start of every request stays the same and the server can reuse what it has
   already read. A UTC offset, not a zone name (CST and IST each mean several zones). It is the
-  server's timezone: on a server elsewhere, run lobsta with `TZ` set to the user's.
+  server's timezone: on a server elsewhere, run hold with `TZ` set to the user's.
 - **Small tool output** and **shortened old results** keep the context on the conversation.
 - **Bounded turns:** 20 steps (room for research: several searches and pages), duplicate-call
   guard, `/stop`, per-call timeouts.
-- **Checked, not guessed:** `lobsta eval` per model: single messages and short conversations
+- **Checked, not guessed:** `hold eval` per model: single messages and short conversations
   (a follow-up, facts kept through a summary), a photo, a link that fails, and a page with a
   planted instruction. Answers vary between runs, so `-runs 3` before and after a change.
 - **Web content is passed as it is.** A note marking search results and pages as "written by
@@ -126,7 +126,7 @@ summarize less. A long window costs time only when the server has to read it fro
 
 ## Thinking and sampling
 
-lobsta sends no thinking or sampling fields: they are the server's settings (llama.cpp
+hold sends no thinking or sampling fields: they are the server's settings (llama.cpp
 options, LM Studio's model settings, an Ollama Modelfile), set once from the model's card.
 Servers disagree on how to ask for thinking per request (`reasoning_effort`,
 `chat_template_kwargs`, …), and 0.2's per-chat effort levels exposed that in the config. Measured
@@ -146,8 +146,8 @@ files); the next message starts a new conversation.
 
 ## Sandbox
 
-One rootless Podman container per conversation (`lobsta-<chat>-<conversation>`), started on
-the first python call from `lobsta-sandbox:2` with the workspace bind-mounted at `/workspace`.
+One rootless Podman container per conversation (`hold-<chat>-<conversation>`), started on
+the first python call from `hold-sandbox:2` with the workspace bind-mounted at `/workspace`.
 Code runs as the host user (`--userns=keep-id`, so files it writes stay yours) with all
 capabilities dropped, via `podman exec --user <you> … timeout -k 5 <n> python -`; `/stop`
 kills it. Containers idle for `idle_minutes`, or of a conversation you leave, are removed;
@@ -155,7 +155,7 @@ files stay. Each call is a fresh process (state lives in files): when it ends, w
 left running is killed (the container's idle main process runs as root, so it survives that).
 
 - **Network:** the internet, not this computer or the local network. Before any code runs,
-  lobsta loads nftables rules into the container's network namespace as root
+  hold loads nftables rules into the container's network namespace as root
   (`podman exec --privileged`): outgoing traffic to loopback, private, CGNAT, link-local and
   multicast addresses is refused, except DNS to the container's own resolvers. Code runs
   without capabilities, so it can't change them. If the rules can't be loaded, the container
@@ -169,7 +169,7 @@ left running is killed (the container's idle main process runs as root, so it su
 - **Limits:** `memory`, `cpus`, 512 processes, `timeout` seconds per run.
 
 Setup pulls the published image
-(`ghcr.io/nochinsky/lobsta-sandbox`) when available, else builds `data/Containerfile` (built
+(`ghcr.io/nochinsky/hold-sandbox`) when available, else builds `data/Containerfile` (built
 into the binary).
 
 ## Search
@@ -183,7 +183,7 @@ not you). Only one provider is supported, on purpose. When Exa can't read a page
 it downloads the page directly, from public addresses only (also after redirects): a page the
 model read must not steer it to services on this machine or the local network.
 
-lobsta is meant to work for free, so the free tier's rate limit is normal, not an error case.
+hold is meant to work for free, so the free tier's rate limit is normal, not an error case.
 Exa is asked again after 2, 5 and 15 seconds; if it still refuses, search pauses for a minute
 and the model is told search is unavailable and to answer from what it has. Before, it kept
 retrying and scraping search pages until its 20 steps ran out. `fetch` keeps working
@@ -192,20 +192,20 @@ meanwhile: it downloads pages itself. The terminal says when this happens.
 ## MCP servers
 
 `[mcp_servers.NAME]` tables (Codex's keys: `command`, `args`, `env`, `env_vars`,
-`enabled_tools`; plus lobsta's `note`) name programs that speak MCP over stdin and stdout.
-`lobsta mcp add` starts the program, lists its tools and only then appends the table, so a wrong
-command fails at once; `lobsta mcp remove` deletes the table and keeps `config.toml.bak`.
+`enabled_tools`; plus hold's `note`) name programs that speak MCP over stdin and stdout.
+`hold mcp add` starts the program, lists its tools and only then appends the table, so a wrong
+command fails at once; `hold mcp remove` deletes the table and keeps `config.toml.bak`.
 
-- **Lifecycle.** lobsta starts every server when it starts (in parallel, 30 s each), and one
+- **Lifecycle.** hold starts every server when it starts (in parallel, 30 s each), and one
   process serves all chats; requests carry ids, so calls from several chats run at once. A
   server that fails to start is reported in the banner and its tools are left out. One that
-  dies is started again by the next call. Each runs in its own process group: when lobsta stops,
+  dies is started again by the next call. Each runs in its own process group: when hold stops,
   its stdin closes, and after 2 s the group is killed, so nothing it started is left behind.
 - **Handshake.** `initialize` with protocol 2025-11-25 (what servers speak today); a server that
   refuses it is asked `server/discover` and spoken to statelessly (2026-07-28, the version in
   each request's `_meta`). Requests from a server (roots, sampling, elicitation) are refused,
   `ping` is answered; the tool list is read once.
-- **Tools.** Each MCP tool becomes a lobsta tool with the server's name, description and input
+- **Tools.** Each MCP tool becomes a hold tool with the server's name, description and input
   schema unchanged, after the built-in ones. `enabled_tools` picks some; a name the model can't
   take (`^[a-zA-Z0-9_-]{1,64}$`) or one already taken is left out with a warning. Text content
   is passed on; images and other content become a `[image not shown]` placeholder. `isError`
@@ -215,7 +215,7 @@ command fails at once; `lobsta mcp remove` deletes the table and keeps `config.t
   and returns at once; a call also ends after 2 minutes.
 - **The prompt** gets a server's `note` as one line after the built-in tool notes, only when it
   has one and some of its tools are on. Without MCP servers the prompt is unchanged.
-- **Environment.** A server gets only basic variables from lobsta's (`HOME`, `PATH`, locale,
+- **Environment.** A server gets only basic variables from hold's (`HOME`, `PATH`, locale,
   `XDG_*`), those named in `env_vars`, and its `env`: never a model's key from `api_key_env`.
 - **stderr** is kept in memory (the last 4 KB) for error messages and never logged: it can hold
   anything, message text included.
@@ -236,7 +236,7 @@ command fails at once; `lobsta mcp remove` deletes the table and keeps `config.t
 | Podman only | Rootless, no daemon: an escape gets your user's rights, not root's. One runtime to test. | Docker (a root daemon; the `docker` group amounts to root); supporting both. |
 | Linux only (Windows via WSL2) | One code path; native containers. | Native Windows. |
 | Own small project, not a Hermes fork | Hermes is ~1.2M lines with everything intertwined. | Forking Hermes Agent / OpenClaw. |
-| MCP servers added in the terminal (`lobsta mcp add`), Codex's config keys | The line every server's README gives for Claude Code and Codex works; the server is checked before it's saved. Installing a server and its sign-in happen in a terminal anyway. | Adding servers from Telegram: the model would choose a program to run on the host. |
+| MCP servers added in the terminal (`hold mcp add`), Codex's config keys | The line every server's README gives for Claude Code and Codex works; the server is checked before it's saved. Installing a server and its sign-in happen in a terminal anyway. | Adding servers from Telegram: the model would choose a program to run on the host. |
 | MCP: local (stdio) servers only | Most servers ship that way; no sessions, OAuth or token refresh to build. | Remote servers by URL. |
 | MCP tools run without asking; `enabled_tools` limits them | Marking an episode watched stays one message. What the model may do is decided once, in the config. | A Yes/No button before every write (all of mcp-for-anilist's writes are marked destructive). |
 

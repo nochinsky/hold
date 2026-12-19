@@ -1,5 +1,5 @@
 // Package mcp runs MCP servers ([mcp_servers.*] in config.toml) and calls their tools: each is a
-// program lobsta starts and talks to over its stdin and stdout, with JSON-RPC messages one per
+// program hold starts and talks to over its stdin and stdout, with JSON-RPC messages one per
 // line. Only tools are used; the servers' prompts and resources are not.
 //
 // A server is started once and shared by every chat. If it dies, the next call starts it again.
@@ -21,11 +21,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/version"
 )
 
-// Protocol versions: lobsta asks for Legacy with the initialize handshake, and falls back to
+// Protocol versions: hold asks for Legacy with the initialize handshake, and falls back to
 // Modern (stateless: the version in every request's _meta) if a server refuses that.
 const (
 	Legacy = "2025-11-25"
@@ -256,13 +256,13 @@ type reply struct {
 // errMethod is JSON-RPC's "method not found".
 const errMethod = -32601
 
-// BasicEnv is what a server gets from lobsta's environment without asking (env_vars adds to
-// it): enough to find programs, files and the locale, and none of lobsta's secrets, such as a
+// BasicEnv is what a server gets from hold's environment without asking (env_vars adds to
+// it): enough to find programs, files and the locale, and none of hold's secrets, such as a
 // model's API key in its api_key_env variable.
 var BasicEnv = []string{"HOME", "USER", "LOGNAME", "PATH", "SHELL", "LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE",
 	"TERM", "TMPDIR", "TZ", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"}
 
-// environment is the server's: the basic variables and its env_vars from lobsta's, then its env.
+// environment is the server's: the basic variables and its env_vars from hold's, then its env.
 func environment(cfg config.MCP) []string {
 	var env []string
 	for _, name := range append(slices.Clone(BasicEnv), cfg.EnvVars...) {
@@ -292,7 +292,7 @@ func spawn(cfg config.MCP) (*process, error) {
 		return nil, err
 	}
 	if err := cmd.Start(); errors.Is(err, exec.ErrNotFound) {
-		return nil, fmt.Errorf("cannot start the %s server: %s isn't installed, or isn't on lobsta's PATH "+
+		return nil, fmt.Errorf("cannot start the %s server: %s isn't installed, or isn't on hold's PATH "+
 			"(then give its full path, such as ~/go/bin/%[2]s after go install)", cfg.Name, cfg.Command)
 	} else if err != nil {
 		return nil, fmt.Errorf("cannot start the %s server (%s): %v", cfg.Name, cfg.Command, err)
@@ -340,7 +340,7 @@ func (p *process) handle(line []byte) {
 				p.send(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{}})
 			} else {
 				p.send(map[string]any{"jsonrpc": "2.0", "id": m.ID,
-					"error": map[string]any{"code": errMethod, "message": "lobsta does not support " + m.Method}})
+					"error": map[string]any{"code": errMethod, "message": "hold does not support " + m.Method}})
 			}
 		}
 		return // notifications need nothing: the tools are read once, at the start
@@ -444,7 +444,7 @@ func (p *process) handshake(ctx context.Context) error {
 	_, err := p.request(ctx, "initialize", map[string]any{
 		"protocolVersion": Legacy,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "lobsta", "version": version.Version},
+		"clientInfo":      map[string]any{"name": "hold", "version": version.Version},
 	})
 	var rpc *rpcError
 	if errors.As(err, &rpc) {
@@ -459,7 +459,7 @@ func (p *process) handshake(ctx context.Context) error {
 		var found struct{ SupportedVersions []string }
 		json.Unmarshal(raw, &found)
 		if !slices.Contains(found.SupportedVersions, Modern) {
-			return fmt.Errorf("the %s server speaks none of lobsta's MCP versions (%s, %s): it supports %s",
+			return fmt.Errorf("the %s server speaks none of hold's MCP versions (%s, %s): it supports %s",
 				p.name, Legacy, Modern, strings.Join(found.SupportedVersions, ", "))
 		}
 		return nil

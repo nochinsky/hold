@@ -21,10 +21,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/runes"
-	"github.com/nochinsky/lobsta/internal/ui"
-	"github.com/nochinsky/lobsta/internal/version"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/runes"
+	"github.com/nochinsky/hold/internal/ui"
+	"github.com/nochinsky/hold/internal/version"
 )
 
 var (
@@ -67,7 +67,7 @@ func Exa(ctx context.Context, tool string, arguments map[string]any, apiKey stri
 		if status != 429 || attempt == len(ExaRetry) {
 			hint := ""
 			if status == 429 && apiKey == "" {
-				hint = " (free tier's rate limit: add a free Exa key with  lobsta setup)"
+				hint = " (free tier's rate limit: add a free Exa key with  hold setup)"
 			} else if status == 429 {
 				hint = " (rate limit)"
 			}
@@ -218,9 +218,9 @@ func results(text string, limit int) string {
 	return strings.Join(blocks, "\n\n")
 }
 
-// Check tests search for lobsta doctor: (true, detail) works as set up; (false, detail) works,
+// Check tests search for hold doctor: (true, detail) works as set up; (false, detail) works,
 // but not as set up; an error if search doesn't work at all. The key is tried on its own:
-// lobsta falls back to the free tier when it has no credits, which would hide that.
+// hold falls back to the free tier when it has no credits, which would hide that.
 func Check(search config.Search) (bool, string, error) {
 	ctx := context.Background()
 	query := map[string]any{"query": "python.org", "numResults": 1}
@@ -240,7 +240,7 @@ func Check(search config.Search) (bool, string, error) {
 	if _, err := Exa(ctx, "web_search_exa", query, "", time.Minute); err != nil {
 		return false, "", err
 	}
-	return true, "Exa free tier (rate-limited; a free key lifts that: lobsta setup)", nil
+	return true, "Exa free tier (rate-limited; a free key lifts that: hold setup)", nil
 }
 
 // Web is the web_search and fetch tools, with what they remember between calls.

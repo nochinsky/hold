@@ -1,4 +1,4 @@
-// Package ui is what lobsta prints in the terminal: check lists (lobsta, doctor, setup) and the
+// Package ui is what hold prints in the terminal: check lists (hold, doctor, setup) and the
 // log, one line per event, with every secret redacted.
 package ui
 

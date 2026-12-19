@@ -1,6 +1,6 @@
-# lobsta configuration: ~/.lobsta/config.toml (or $LOBSTA_HOME/config.toml).
-# `lobsta setup` writes one for you; this file documents every option.
-# Relative paths are relative to the config's folder. Restart lobsta after changes.
+# hold configuration: ~/.hold/config.toml (or $HOLD_HOME/config.toml).
+# `hold setup` writes one for you; this file documents every option.
+# Relative paths are relative to the config's folder. Restart hold after changes.
 
 [telegram]
 token_file = "telegram-token"          # the bot token from @BotFather; keep it private
@@ -10,9 +10,9 @@ token_file = "telegram-token"          # the bot token from @BotFather; keep it 
 # Thinking and sampling (temperature, ...) are set on the server, from the model's card.
 [models.qwen4]
 base_url = "http://127.0.0.1:8080/v1"
-model = "qwen4-35b"                    # the id the server uses (lobsta doctor lists them)
+model = "qwen4-35b"                    # the id the server uses (hold doctor lists them)
 api_key_file = "/path/to/key.txt"      # or api_key = "..." or api_key_env = "VARIABLE"; omit if none
-context = 262144                       # tokens; lobsta keeps the history within ~60% of it
+context = 262144                       # tokens; hold keeps the history within ~60% of it
 vision = true                          # the model accepts images
 timeout = 900                          # seconds per request (includes loading a sleeping model)
 
@@ -36,20 +36,20 @@ provider = "exa"                       # exa | none
 # ---- Sandbox: the python tool runs in a rootless Podman container per conversation (with internet) ----
 [sandbox]
 enabled = true                         # false: no python; a calculator tool instead
-image = "lobsta-sandbox:2"             # lobsta sandbox build
+image = "hold-sandbox:2"             # hold sandbox build
 memory = "2g"
 disk = "5g"                            # /workspace's limit (the rest of the system is read-only)
 cpus = 2
 timeout = 120                          # seconds per python call
 idle_minutes = 15                      # remove idle containers (files stay)
 
-# ---- MCP servers: programs whose tools the model can use. `lobsta mcp add` writes these. ----
+# ---- MCP servers: programs whose tools the model can use. `hold mcp add` writes these. ----
 # Codex's keys, so a section from Codex's config.toml works as it is.
 # [mcp_servers.anilist]
-# command = "mcp-for-anilist"            # its full path if it isn't on lobsta's PATH
+# command = "mcp-for-anilist"            # its full path if it isn't on hold's PATH
 # args = []                              # its arguments
 # env = { }                              # environment variables for it (long values are hidden in the log)
-# env_vars = []                          # pass these on from lobsta's environment (it gets only HOME, PATH, ... otherwise)
+# env_vars = []                          # pass these on from hold's environment (it gets only HOME, PATH, ... otherwise)
 # enabled_tools = ["anilist_library", "anilist_search", "anilist_save"]   # only these; default all
 # note = "Use the anilist tools for the user's anime and manga list."   # one line for the system prompt
 

@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nochinsky/lobsta/internal/config"
-	"github.com/nochinsky/lobsta/internal/fake"
-	"github.com/nochinsky/lobsta/internal/llm"
-	"github.com/nochinsky/lobsta/internal/runes"
-	"github.com/nochinsky/lobsta/internal/store"
-	"github.com/nochinsky/lobsta/internal/tools"
+	"github.com/nochinsky/hold/internal/config"
+	"github.com/nochinsky/hold/internal/fake"
+	"github.com/nochinsky/hold/internal/llm"
+	"github.com/nochinsky/hold/internal/runes"
+	"github.com/nochinsky/hold/internal/store"
+	"github.com/nochinsky/hold/internal/tools"
 )
 
 func newConv(t *testing.T) *store.Conversation {

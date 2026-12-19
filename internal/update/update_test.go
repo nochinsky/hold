@@ -17,7 +17,7 @@ func TestAsksOnceADayAndOnlyTells(t *testing.T) {
 	latest.Store("v99.0.0")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		fmt.Fprintf(w, `{"tag_name": %q, "name": "lobsta"}`, latest.Load())
+		fmt.Fprintf(w, `{"tag_name": %q, "name": "hold"}`, latest.Load())
 	}))
 	defer server.Close()
 	old := URL
