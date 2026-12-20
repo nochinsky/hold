@@ -312,6 +312,17 @@ func TestSearchWaitsOutAPauseThatPagesStarted(t *testing.T) {
 	if !reflect.DeepEqual(l.waits, []time.Duration{searchPause}) {
 		t.Errorf("waits %v", l.waits)
 	}
+	// Another chat's search is refused again while this one waits: this one doesn't ask too.
+	l.paused, l.limited = l.clock.Add(searchPause), 1
+	calls := len(l.calls)
+	l.wait = func(_ context.Context, d time.Duration) error {
+		l.clock = l.clock.Add(d)
+		l.paused, l.limited = l.clock.Add(searchPause), 2
+		return nil
+	}
+	if _, err := l.call(context.Background(), "web_search_exa", nil); err == nil || len(l.calls) != calls {
+		t.Errorf("renewed pause: %v, %d calls", err, len(l.calls)-calls)
+	}
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	l.Web.wait = sleep

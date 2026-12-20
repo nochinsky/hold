@@ -456,9 +456,10 @@ func TestFailedSummaryFallsBackToTrimming(t *testing.T) {
 	}
 }
 
-func TestTurnThatOutgrowsTheBudgetIsSummarizedNotTrimmed(t *testing.T) {
-	// The conversation fits when the turn starts; the model's thinking between tool calls then
-	// takes it over the budget. Earlier turns must be summarized, not dropped without a trace.
+// growingTurn runs a turn that fits when it starts, until the model's thinking between tool
+// calls takes it over the budget. The first failing summary requests get HTTP 500. It returns
+// how many summaries were asked for.
+func growingTurn(t *testing.T, failing int) (int, *config.Config, *config.Model, *store.Conversation) {
 	var mu sync.Mutex
 	var summaries, chats int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -472,7 +473,10 @@ func TestTurnThatOutgrowsTheBudgetIsSummarizedNotTrimmed(t *testing.T) {
 		defer mu.Unlock()
 		delta := map[string]any{"role": "assistant"}
 		if body.Tools == nil {
-			summaries++
+			if summaries++; summaries <= failing {
+				w.WriteHeader(500)
+				return
+			}
 			delta["content"] = "SUMMARY: the user's code is 4817"
 		} else if chats++; chats <= 3 {
 			delta["reasoning_content"] = strings.Repeat("r", 1200)
@@ -499,9 +503,31 @@ func TestTurnThatOutgrowsTheBudgetIsSummarizedNotTrimmed(t *testing.T) {
 	if err != nil || answer != "done" {
 		t.Fatalf("%q %v", answer, err)
 	}
+	return summaries, cfg, m, conv
+}
+
+func TestTurnThatOutgrowsTheBudgetIsSummarizedNotTrimmed(t *testing.T) {
+	// Earlier turns must be summarized, not dropped without a trace, the first request with them.
+	summaries, cfg, m, conv := growingTurn(t, 0)
 	if summaries != 1 {
 		t.Fatalf("%d summary requests", summaries)
 	}
+	checkSummarized(t, cfg, m, conv)
+}
+
+func TestASummaryThatFailsOnceIsAskedForAgain(t *testing.T) {
+	if summaries, cfg, m, conv := growingTurn(t, 1); summaries != 2 {
+		t.Errorf("%d summary requests", summaries)
+	} else {
+		checkSummarized(t, cfg, m, conv)
+	}
+	if summaries, _, _, _ := growingTurn(t, 99); summaries != 2 {
+		t.Errorf("%d summary requests: failing twice, it isn't asked for at every step", summaries)
+	}
+}
+
+func checkSummarized(t *testing.T, cfg *config.Config, m *config.Model, conv *store.Conversation) {
+	t.Helper()
 	all := conv.Messages()
 	var summary *llm.Message
 	for i := range all {

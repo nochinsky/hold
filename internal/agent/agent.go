@@ -475,17 +475,21 @@ func Run(cfg *config.Config, model *config.Model, conv *store.Conversation, set 
 	}
 	schemas := set.Schemas()
 	sent := SentAt(time.Now())
-	summaryFailed := false // once per turn: a failing summary isn't asked for again at every step
+	// A summary can fail once (a busy server, an empty answer) and work at the next step; one
+	// that fails twice isn't asked for again this turn, so it doesn't cost every step a request.
+	summaryFailures := 0
 	ask := func(schemas []llm.ToolSchema) (llm.Reply, error) {
 		if turn.Stopped() {
 			return llm.Reply{}, llm.ErrCancelled
 		}
-		if !summaryFailed {
+		if summaryFailures < 2 {
 			failed, err := compact(model, conv, turn)
 			if err != nil {
 				return llm.Reply{}, err
 			}
-			summaryFailed = failed
+			if failed {
+				summaryFailures++
+			}
 		}
 		msgs, err := Messages(cfg, model, conv, set, sent)
 		if err != nil {

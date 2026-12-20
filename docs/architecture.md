@@ -109,8 +109,8 @@ of the budget, at least the current one), building on the previous summary. This
 before every request, not only when a message arrives: a research turn grows by its pages and
 by the model's thinking between them (measured on Qwen4 at high effort: ~120,000 characters of
 thinking in one turn), and without a summary the window's fallback dropped the oldest turns,
-the user's first request with them, halfway through the answer. A summary that fails is not
-asked for again in the same turn. The summary is
+the user's first request with them, halfway through the answer. A summary that fails is asked
+for again at the next step, but not after failing twice in the same turn. The summary is
 appended to `history.jsonl` as `{"role": "summary", "content": …, "from": N}`: messages before
 index `N` are no longer sent, and nothing is deleted. The summary goes into the system prompt, which
 works with every chat template (some reject a second system message or two user messages in a

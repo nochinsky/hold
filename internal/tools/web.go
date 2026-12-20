@@ -292,6 +292,12 @@ func (w *Web) call(ctx context.Context, tool string, args map[string]any) (strin
 		if err := w.wait(ctx, left); err != nil {
 			return "", err
 		}
+		w.mu.Lock() // another chat's search may have been refused again meanwhile
+		renewed := w.now().Before(w.paused) && w.limited > 1
+		w.mu.Unlock()
+		if renewed {
+			return "", errors.New("Exa rate limit (paused)")
+		}
 	}
 	text, err := w.exa(ctx, tool, args, key)
 	if err != nil && key != "" && NoCreditsLeft(err) { // the free tier still works
