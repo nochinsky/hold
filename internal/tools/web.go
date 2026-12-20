@@ -39,7 +39,10 @@ const (
 	// NoCredits: the key is real, but its account can't pay for searches.
 	NoCredits = "your Exa key has no credits left (dashboard.exa.ai); searching on the free tier, which is rate-limited"
 	// searchPause: no Exa for a while after its rate limit: it lasts minutes, and each try costs the model a step.
-	searchPause  = time.Minute
+	searchPause = time.Minute
+	// keyRetry: how long a key without credits is left out before it is tried again (it may be
+	// topped up meanwhile). Until then searches go straight to the free tier.
+	keyRetry     = time.Hour
 	rateLimitLog = "Exa's rate limit: searches pause for a minute; reading pages still works"
 	// Unavailable is what the model gets instead: without it, it kept retrying and scraping
 	// search pages until its step limit.
@@ -249,10 +252,13 @@ type Web struct {
 	exa       func(ctx context.Context, tool string, args map[string]any, key string) (string, error)
 	fetchPage func(ctx context.Context, url string) (string, error)
 	now       func() time.Time
+	wait      func(ctx context.Context, d time.Duration) error
 
-	mu     sync.Mutex
-	paused time.Time // until when Exa is skipped, after its rate limit
-	told   bool      // the user was told the key has no credits
+	mu      sync.Mutex
+	paused  time.Time // until when Exa is skipped, after its rate limit
+	limited int       // rate limits in a row; reset by an answer
+	keyOff  time.Time // until when the key is left out: its account has no credits
+	told    bool      // the user was told the key has no credits
 }
 
 // NewWeb makes the web tools; key is the optional Exa API key.
@@ -264,21 +270,33 @@ func NewWeb(key string) *Web {
 		},
 		fetchPage: DirectFetch,
 		now:       time.Now,
+		wait:      sleep,
 	}
 }
 
 // call asks Exa, falling back to the free tier when the key has no credits, and pausing after
-// a rate limit.
+// a rate limit. During a pause, fetch downloads pages itself; a search waits for the pause to
+// end, once: a research turn without search guesses, or scrapes search pages that refuse it.
+// Refused again straight after, searches are unavailable until the next pause ends.
 func (w *Web) call(ctx context.Context, tool string, args map[string]any) (string, error) {
 	w.mu.Lock()
-	paused := w.now().Before(w.paused)
-	w.mu.Unlock()
-	if paused {
-		return "", errors.New("Exa rate limit (paused)")
+	left, limited, key := w.paused.Sub(w.now()), w.limited, w.key
+	if w.now().Before(w.keyOff) {
+		key = ""
 	}
-	text, err := w.exa(ctx, tool, args, w.key)
-	if err != nil && w.key != "" && NoCreditsLeft(err) { // the free tier still works
+	w.mu.Unlock()
+	if left > 0 {
+		if tool != "web_search_exa" || limited > 1 {
+			return "", errors.New("Exa rate limit (paused)")
+		}
+		if err := w.wait(ctx, left); err != nil {
+			return "", err
+		}
+	}
+	text, err := w.exa(ctx, tool, args, key)
+	if err != nil && key != "" && NoCreditsLeft(err) { // the free tier still works
 		w.mu.Lock()
+		w.keyOff = w.now().Add(keyRetry)
 		if !w.told {
 			ui.Warning("%s", NoCredits)
 			w.told = true
@@ -286,11 +304,15 @@ func (w *Web) call(ctx context.Context, tool string, args map[string]any) (strin
 		w.mu.Unlock()
 		text, err = w.exa(ctx, tool, args, "")
 	}
-	if err != nil && RateLimited(err) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch {
+	case err == nil:
+		w.limited = 0
+	case RateLimited(err):
 		ui.Warning("%s", rateLimitLog)
-		w.mu.Lock()
 		w.paused = w.now().Add(searchPause)
-		w.mu.Unlock()
+		w.limited++
 	}
 	return text, err
 }
@@ -311,7 +333,11 @@ func (w *Web) search(args map[string]any, turn *Turn) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	found, err := w.call(contextOf(turn), "web_search_exa", map[string]any{"query": query, "numResults": max(1, min(n, 10))})
+	ctx, args := contextOf(turn), map[string]any{"query": query, "numResults": max(1, min(n, 10))}
+	found, err := w.call(ctx, "web_search_exa", args)
+	if err != nil && RateLimited(err) {
+		found, err = w.call(ctx, "web_search_exa", args) // after the pause, if it's the first in a row
+	}
 	if err != nil {
 		if RateLimited(err) {
 			return Unavailable, nil

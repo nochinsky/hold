@@ -140,8 +140,13 @@ func TestAKeyWithoutCreditsFallsBackToTheFreeTier(t *testing.T) {
 			t.Fatalf("%q %v", out, err)
 		}
 	}
-	if keys := f.keys(); !reflect.DeepEqual(keys, []string{"broke", "", "broke", ""}) {
-		t.Errorf("keys %q", keys)
+	if keys := f.keys(); !reflect.DeepEqual(keys, []string{"broke", "", ""}) {
+		t.Errorf("keys %q: the key is left out after it was refused", keys)
+	}
+	w.now = func() time.Time { return time.Now().Add(keyRetry + time.Minute) } // it may have been topped up
+	w.search(map[string]any{"query": "q"}, nil)
+	if keys := f.keys(); len(keys) != 5 || keys[3] != "broke" {
+		t.Errorf("keys %q: tried again after a while", keys)
 	}
 	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
 	if len(lines) != 1 || !strings.Contains(lines[0], "no credits left") || strings.Contains(lines[0], "broke") {
@@ -235,32 +240,85 @@ func TestFetchReadsOnWhenItDownloadsAPageItself(t *testing.T) {
 	}
 }
 
+// limitedWeb is web tools whose Exa refuses (rate limit) while busy is set, on a fake clock:
+// waiting moves it on.
+type limitedWeb struct {
+	*Web
+	busy  bool
+	calls []string
+	waits []time.Duration
+	clock time.Time
+}
+
+func newLimitedWeb() *limitedWeb {
+	l := &limitedWeb{busy: true, clock: time.Now()}
+	l.Web = webWith(func(tool string, _ map[string]any) (string, error) {
+		l.calls = append(l.calls, tool)
+		if l.busy {
+			return "", errors.New("Exa returned HTTP 429 (free tier's rate limit: add a free Exa key with  hold setup)")
+		}
+		return "Title: hit\nURL: https://e.example", nil
+	}, func(string) (string, error) { return "page text", nil })
+	l.now = func() time.Time { return l.clock }
+	l.wait = func(_ context.Context, d time.Duration) error {
+		l.waits = append(l.waits, d)
+		l.clock = l.clock.Add(d)
+		return nil
+	}
+	return l
+}
+
 func TestRateLimitPausesSearchAndTellsTheModel(t *testing.T) {
 	log := captureLog(t)
-	var calls []string
-	w := webWith(func(tool string, _ map[string]any) (string, error) {
-		calls = append(calls, tool)
-		return "", errors.New("Exa returned HTTP 429 (free tier's rate limit: add a free Exa key with  hold setup)")
-	}, func(string) (string, error) { return "page text", nil })
-	if out, _ := w.search(map[string]any{"query": "q"}, nil); out != Unavailable {
+	l := newLimitedWeb()
+	// Refused, waited for the pause, refused again: unavailable, and the model is told so.
+	if out, _ := l.search(map[string]any{"query": "q"}, nil); out != Unavailable {
 		t.Errorf("first: %q", out)
+	}
+	if !reflect.DeepEqual(l.waits, []time.Duration{searchPause}) || len(l.calls) != 2 {
+		t.Errorf("waits %v, calls %q: one wait for the pause, then one more try", l.waits, l.calls)
 	}
 	if !strings.Contains(log.String(), "rate limit") || strings.Contains(Unavailable, "hold setup") {
 		t.Errorf("log %q: the hint is for the user, not the model", log.String())
 	}
-	if out, _ := w.search(map[string]any{"query": "q"}, nil); out != Unavailable {
+	// Twice in a row: no more waiting or asking until the pause ends; pages are read directly.
+	if out, _ := l.search(map[string]any{"query": "q"}, nil); out != Unavailable {
 		t.Errorf("second: %q", out)
 	}
-	if out, _ := w.fetch(map[string]any{"urls": []any{"https://a/"}}, nil); out != "URL: https://a/\n\npage text" {
+	if out, _ := l.fetch(map[string]any{"urls": []any{"https://a/"}}, nil); out != "URL: https://a/\n\npage text" {
 		t.Errorf("fetch: %q", out)
 	}
-	if !reflect.DeepEqual(calls, []string{"web_search_exa"}) {
-		t.Errorf("calls %q: paused, Exa isn't asked again", calls)
+	if len(l.waits) != 1 || len(l.calls) != 2 {
+		t.Errorf("waits %v, calls %q: paused, Exa isn't asked again", l.waits, l.calls)
 	}
-	w.now = func() time.Time { return time.Now().Add(2 * searchPause) } // after the pause
-	w.search(map[string]any{"query": "q"}, nil)
-	if len(calls) != 2 {
-		t.Errorf("calls %q", calls)
+	l.clock = l.clock.Add(2 * searchPause) // after the pause
+	l.busy = false
+	if out, _ := l.search(map[string]any{"query": "q"}, nil); !strings.Contains(out, "Title: hit") || len(l.calls) != 3 {
+		t.Errorf("after the pause: %q, calls %q", out, l.calls)
+	}
+	if !RateLimited(errors.New("You've hit Exa's free MCP rate limit. Create a free account")) || RateLimited(errors.New("Exa returned HTTP 500")) {
+		t.Error("RateLimited")
+	}
+}
+
+func TestSearchWaitsOutAPauseThatPagesStarted(t *testing.T) {
+	// Pages read through Exa share its rate limit with searches; a search must not be lost to it.
+	l := newLimitedWeb()
+	l.fetch(map[string]any{"urls": []any{"https://a/"}}, nil) // refused: the page is downloaded, Exa pauses
+	l.busy = false
+	if out, _ := l.search(map[string]any{"query": "q"}, nil); !strings.Contains(out, "Title: hit") {
+		t.Errorf("search: %q", out)
+	}
+	if !reflect.DeepEqual(l.waits, []time.Duration{searchPause}) {
+		t.Errorf("waits %v", l.waits)
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	l.Web.wait = sleep
+	l.paused = l.clock.Add(searchPause)
+	l.limited = 1
+	if _, err := l.call(cancelled, "web_search_exa", nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("a stopped turn doesn't wait: %v", err)
 	}
 	if !RateLimited(errors.New("You've hit Exa's free MCP rate limit. Create a free account")) || RateLimited(errors.New("Exa returned HTTP 500")) {
 		t.Error("RateLimited")

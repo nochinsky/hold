@@ -3,6 +3,22 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 minor versions may change the config format (old formats keep loading where possible).
 
+## Unreleased
+
+### Fixed
+- **hold no longer forgets the start of a conversation in the middle of a long answer.** The
+  conversation was only summarized when a message arrived; a research turn (pages, and the
+  model's thinking between them) could then outgrow the budget, and the oldest messages, the
+  first request with them, were dropped without a summary. It is now summarized before any
+  request that wouldn't fit. If one turn alone is too long, its earlier thinking goes before
+  any page it read is shortened.
+- **Search survives Exa's rate limit.** Pages read through Exa share its limit, so a long
+  research turn often hit it, and every search after that told the model search was
+  unavailable for the rest of the message; it then scraped search pages, which refuse it. A
+  search now waits the minute's pause out once and asks again.
+- An Exa key without credits is left out for an hour instead of being refused before every
+  search.
+
 ## 0.9.0 — 2026-12-19
 
 ### Changed

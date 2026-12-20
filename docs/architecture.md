@@ -43,14 +43,14 @@ network isn't up yet at boot.
    queue, so each chat is processed in order while different chats run in parallel.
 3. The worker saves photos/files into the conversation's `workspace/`, appends the user message
    to `history.jsonl`, and calls `agent.Run` with the chat's model.
-4. `agent.Run` first compacts the conversation if it no longer fits its budget (see
-   Compaction). It then sends the system prompt (with the latest summary, if any),
+4. Before each request of the turn, `agent.Run` compacts the conversation if it no longer fits
+   its budget (see Compaction). It then sends the system prompt (with the latest summary, if any),
    `Window(conversation)`, the tool schemas and the model's `extra` fields, if any. `Window`
    takes the messages since the latest summary, resolves the current turn's images to data URLs
    (vision models only), shortens old tool output, drops old reasoning, and closes tool calls
    left unanswered by a `/stop`. As a fallback (a failed summary), it trims from the oldest turn
    to fit the budget; if the current turn alone is too long (a research turn with many pages),
-   its oldest tool results are shortened.
+   its earlier thinking is dropped first, then its oldest tool results are shortened.
 5. Each tool call runs, its output (clipped to 6,000 characters, with a note on how to get the
    rest: `fetch` shares them between its pages and ends a cut page with the `offset` to read on
    from; `web_search` shares them between its results, short ones first, and drops empty
@@ -105,7 +105,12 @@ tuned so small local models work:
 The budget is ~60% of the model's `context` (sizes counted as text as written, ~3 characters per
 token, an image at a fixed ~1,000 tokens). When the messages since the latest summary exceed it,
 the model is asked, without tools, to summarize everything but the latest turns (up to a quarter
-of the budget, at least the current one), building on the previous summary. The summary is
+of the budget, at least the current one), building on the previous summary. This is checked
+before every request, not only when a message arrives: a research turn grows by its pages and
+by the model's thinking between them (measured on Qwen4 at high effort: ~120,000 characters of
+thinking in one turn), and without a summary the window's fallback dropped the oldest turns,
+the user's first request with them, halfway through the answer. A summary that fails is not
+asked for again in the same turn. The summary is
 appended to `history.jsonl` as `{"role": "summary", "content": …, "from": N}`: messages before
 index `N` are no longer sent, and nothing is deleted. The summary goes into the system prompt, which
 works with every chat template (some reject a second system message or two user messages in a
@@ -184,10 +189,15 @@ it downloads the page directly, from public addresses only (also after redirects
 model read must not steer it to services on this machine or the local network.
 
 hold is meant to work for free, so the free tier's rate limit is normal, not an error case.
-Exa is asked again after 2, 5 and 15 seconds; if it still refuses, search pauses for a minute
-and the model is told search is unavailable and to answer from what it has. Before, it kept
-retrying and scraping search pages until its 20 steps ran out. `fetch` keeps working
-meanwhile: it downloads pages itself. The terminal says when this happens.
+Exa is asked again after 2, 5 and 15 seconds; if it still refuses, Exa pauses for a minute.
+`fetch` keeps working meanwhile: it downloads pages itself. A search waits for the pause to end
+and asks once more (pages read through Exa share its limit, so a research turn often starts one
+that a search would otherwise lose); only if Exa refuses again is the model told search is
+unavailable and to answer from what it has, and further searches return that at once until the
+pause ends. Before, it was told so at the first refusal, and in a long research turn kept
+scraping search pages, which refuse automated requests, until its 20 steps ran out. A key
+whose account has no credits is left out for an hour (searches go to the free tier directly
+instead of being refused first). The terminal says when either happens.
 
 ## MCP servers
 

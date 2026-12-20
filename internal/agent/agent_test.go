@@ -456,6 +456,91 @@ func TestFailedSummaryFallsBackToTrimming(t *testing.T) {
 	}
 }
 
+func TestTurnThatOutgrowsTheBudgetIsSummarizedNotTrimmed(t *testing.T) {
+	// The conversation fits when the turn starts; the model's thinking between tool calls then
+	// takes it over the budget. Earlier turns must be summarized, not dropped without a trace.
+	var mu sync.Mutex
+	var summaries, chats int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Messages []llm.Message
+			Tools    []any
+			Stream   bool
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		defer mu.Unlock()
+		delta := map[string]any{"role": "assistant"}
+		if body.Tools == nil {
+			summaries++
+			delta["content"] = "SUMMARY: the user's code is 4817"
+		} else if chats++; chats <= 3 {
+			delta["reasoning_content"] = strings.Repeat("r", 1200)
+			delta["tool_calls"] = []any{map[string]any{"index": 0, "id": fmt.Sprintf("c%d", chats), "type": "function",
+				"function": map[string]any{"name": "calc", "arguments": fmt.Sprintf(`{"expression": "%d+1"}`, chats)}}}
+		} else {
+			delta["content"] = "done"
+		}
+		if !body.Stream {
+			json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": delta}}})
+			return
+		}
+		data, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": delta}}})
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", data)
+	}))
+	defer server.Close()
+	m := testModel(server.URL+"/v1", 2000) // the budget is ~3,600 characters
+	cfg := testConfig(t, m)
+	conv := newConv(t)
+	add(t, conv, user("remember: my code is 4817 "+strings.Repeat("x", 600)), assistant("ok"),
+		user("q1 "+strings.Repeat("x", 600)), assistant("a1"), user("research this"))
+	answer, err := Run(cfg, m, conv, tools.Build(cfg, nil), tools.NewTurn(1, conv.Workspace(), "1", nil), nil)
+	if err != nil || answer != "done" {
+		t.Fatalf("%q %v", answer, err)
+	}
+	if summaries != 1 {
+		t.Fatalf("%d summary requests", summaries)
+	}
+	all := conv.Messages()
+	var summary *llm.Message
+	for i := range all {
+		if all[i].Role == "summary" {
+			summary = &all[i]
+		}
+	}
+	if summary == nil || all[summary.From].Content.Text != "research this" {
+		t.Fatalf("the earlier turns are not summarized up to the current one: %+v", summary)
+	}
+	msgs, _ := Messages(cfg, m, conv, tools.Build(cfg, nil), "")
+	if !strings.Contains(msgs[0].Content.Text, "SUMMARY: the user's code is 4817") {
+		t.Error("the summary is not sent")
+	}
+}
+
+func TestWindowDropsTheTurnsOldThinkingBeforeItsResults(t *testing.T) {
+	conv := newConv(t)
+	add(t, conv, user("research this"))
+	for i := 0; i < 5; i++ {
+		id := fmt.Sprintf("c%d", i)
+		call := callTo(id, "fetch")
+		call.ReasoningContent = strings.Repeat("r", 3000)
+		add(t, conv, call, result(id, strings.Repeat("p", 2500)))
+	}
+	w, _ := Window(conv, testModel("", 9000)) // the budget is 16,200 characters; all of it 27,500
+	for i, m := range w {
+		if m.Role == "tool" && runes.Len(m.Content.Text) != 2500 {
+			t.Errorf("result %d shortened while old thinking could go", i)
+		}
+		if m.Role == "assistant" && (m.ReasoningContent != "") != (i == len(w)-2) {
+			t.Errorf("message %d: thinking kept=%v; only the latest step keeps its own", i, m.ReasoningContent != "")
+		}
+	}
+	if conv.Messages()[1].ReasoningContent == "" {
+		t.Error("the stored history is changed")
+	}
+}
+
 func TestRepeatedCallIsNotRerun(t *testing.T) {
 	// The model repeats the same tool call until told it is a duplicate, then answers.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

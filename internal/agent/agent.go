@@ -223,8 +223,10 @@ func prepared(conv *store.Conversation, model *config.Model) ([]llm.Message, err
 }
 
 // Window is the conversation as sent to the model. Compaction normally keeps it within the
-// budget; if it doesn't (a failed summary, one very long turn), the oldest turns are dropped
-// and then the current turn's oldest tool results shortened.
+// budget; if it doesn't (a failed summary, one very long turn), the oldest turns are dropped,
+// then the current turn's earlier thinking (oldest first; the latest step keeps its own), then
+// its oldest tool results shortened: what the tools found matters more than how the model
+// got there.
 func Window(conv *store.Conversation, model *config.Model) ([]llm.Message, error) {
 	out, err := prepared(conv, model)
 	if err != nil {
@@ -255,6 +257,22 @@ func Window(conv *store.Conversation, model *config.Model) ([]llm.Message, error
 		start = next
 	}
 	out = out[start:]
+	latest := -1 // the latest assistant message: its thinking leads to the next step
+	for i := len(out) - 1; i >= 0; i-- {
+		if out[i].Role == "assistant" {
+			latest = i
+			break
+		}
+	}
+	for i, m := range out {
+		if total <= limit {
+			break
+		}
+		if i != latest && m.ReasoningContent != "" {
+			total -= runes.Len(m.ReasoningContent)
+			out[i].ReasoningContent = ""
+		}
+	}
 	for i, m := range out {
 		if total <= limit {
 			break
@@ -370,8 +388,12 @@ func transcript(msgs []llm.Message, limit int) string {
 // compact summarizes all but the conversation's latest turns, when the conversation since the
 // latest summary no longer fits the budget; the summary is stored in the history (nothing is
 // deleted). A small context keeps a local model accurate and fast, and since this happens once
-// per budget's worth of conversation, the server can reuse its cache in between. A failed
-// summary is no error: the window's trimming still keeps requests within the context.
+// per budget's worth of conversation, the server can reuse its cache in between. It runs
+// before every request of a turn, not only the first: a research turn can grow by more than
+// half the budget (pages, and the model's thinking between them), and the window would then
+// drop the oldest turns, the user's first request with them, without a summary. A failed
+// summary is no error: the window's trimming still keeps requests within the context. It
+// returns whether a summary was needed but none was made.
 func compact(model *config.Model, conv *store.Conversation, turn *tools.Turn) (bool, error) {
 	limit := budget(model)
 	window, err := prepared(conv, model)
@@ -434,13 +456,13 @@ func compact(model *config.Model, conv *store.Conversation, turn *tools.Turn) (b
 		return false, err
 	}
 	if err != nil {
-		return false, nil
+		return true, nil
 	}
 	text := strings.TrimSpace(reply.Message.Content.String())
 	if text == "" {
-		return false, nil
+		return true, nil
 	}
-	return true, conv.Append(llm.Message{Role: "summary", Content: llm.Text(text), From: keep})
+	return false, conv.Append(llm.Message{Role: "summary", Content: llm.Text(text), From: keep})
 }
 
 // Run answers the conversation's latest user message and returns the answer's text. Replies
@@ -453,12 +475,17 @@ func Run(cfg *config.Config, model *config.Model, conv *store.Conversation, set 
 	}
 	schemas := set.Schemas()
 	sent := SentAt(time.Now())
-	if _, err := compact(model, conv, turn); err != nil {
-		return "", err
-	}
+	summaryFailed := false // once per turn: a failing summary isn't asked for again at every step
 	ask := func(schemas []llm.ToolSchema) (llm.Reply, error) {
 		if turn.Stopped() {
 			return llm.Reply{}, llm.ErrCancelled
+		}
+		if !summaryFailed {
+			failed, err := compact(model, conv, turn)
+			if err != nil {
+				return llm.Reply{}, err
+			}
+			summaryFailed = failed
 		}
 		msgs, err := Messages(cfg, model, conv, set, sent)
 		if err != nil {
