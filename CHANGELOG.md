@@ -3,7 +3,14 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 minor versions may change the config format (old formats keep loading where possible).
 
-## Unreleased
+## 0.10.0 — 2026-12-20
+
+### Removed
+- **The move from lobsta.** 0.9.0 renamed lobsta to hold and moved `~/.lobsta` to `~/.hold` the
+  first time it started; that step is gone, along with `LOBSTA_HOME`, the `lobsta-sandbox:2`
+  image name and the installer's handling of a `lobsta` command and service. Still on lobsta
+  0.8? Run hold 0.9.0 once first (its binary is on the
+  [0.9.0 release page](https://github.com/nochinsky/hold/releases/tag/v0.9.0)), then install.
 
 ### Fixed
 - **hold no longer forgets the start of a conversation in the middle of a long answer.** The

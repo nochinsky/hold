@@ -4,7 +4,7 @@
 package version
 
 // Version is hold's version (without the leading v).
-var Version = "0.9.0"
+var Version = "0.10.0"
 
 // UserAgent is sent with every HTTP request hold makes.
 func UserAgent() string { return "hold/" + Version }
