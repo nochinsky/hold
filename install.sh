@@ -60,36 +60,12 @@ get "$url/SHA256SUMS" "$tmp/SHA256SUMS" || fail "could not download $url/SHA256S
     fail "the download doesn't match its checksum; try again"
 
 chmod 755 "$tmp/hold-linux-$arch"
-old=$("$bin/hold" --version 2>/dev/null || "$bin/lobsta" --version 2>/dev/null || true)
+old=$("$bin/hold" --version 2>/dev/null || true)
 mv -f "$tmp/hold-linux-$arch" "$bin/hold"   # replaces a running hold safely: it keeps the old file
 new=$("$bin/hold" --version) || fail "the downloaded hold doesn't run"
 
-# ---- lobsta: hold's name before 0.9 ----
-if [ -f "$bin/lobsta" ]; then
-    rm -f "$bin/lobsta" && say "Removed the lobsta command: it's hold now."
-fi
-units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"   # the README's optional service
-if [ -f "$units/lobsta.service" ] && [ ! -f "$units/hold.service" ]; then
-    sed -e 's#^Description=lobsta#Description=hold#' -e 's#^\(ExecStart=[^ ]*/\)lobsta$#\1hold#' \
-        -e 's#^\(ExecStart=[^ ]*/\)lobsta #\1hold #' "$units/lobsta.service" > "$units/hold.service"
-    if has systemctl; then
-        systemctl --user daemon-reload >/dev/null 2>&1 || true
-        if systemctl --user is-enabled lobsta >/dev/null 2>&1; then
-            systemctl --user disable lobsta >/dev/null 2>&1 || true
-            systemctl --user enable hold >/dev/null 2>&1 || true
-        fi
-    fi
-    rm -f "$units/lobsta.service"
-    if has systemctl; then systemctl --user daemon-reload >/dev/null 2>&1 || true; fi
-    say "Replaced the lobsta service with a hold service."
-fi
-
 # ---- setup ----
-home="${HOLD_HOME:-${LOBSTA_HOME:-$HOME/.hold}}"
-configured=""
-if [ -f "$home/config.toml" ] || { [ "$home" = "$HOME/.hold" ] && [ -f "$HOME/.lobsta/config.toml" ]; }; then
-    configured=yes   # hold moves ~/.lobsta to ~/.hold when it first starts
-fi
+home="${HOLD_HOME:-$HOME/.hold}"
 if [ "$old" = "$new" ]; then
     say "$new is already the latest."
 elif [ -n "$old" ]; then
@@ -97,12 +73,8 @@ elif [ -n "$old" ]; then
 else
     say "Installed $new."
 fi
-if [ -n "$configured" ]; then
-    if [ "${old%% *}" = lobsta ]; then
-        say "If lobsta is running, stop it (Ctrl+C), then start  hold  (as a service:" \
-            "systemctl --user stop lobsta && systemctl --user start hold). Your settings and" \
-            "conversations move from ~/.lobsta to ~/.hold when it starts."
-    elif [ -n "$old" ] && [ "$old" != "$new" ]; then
+if [ -f "$home/config.toml" ]; then
+    if [ -n "$old" ] && [ "$old" != "$new" ]; then
         say "If hold is running, restart it: Ctrl+C, then  hold  (as a service: systemctl --user restart hold)"
     else
         say "Already set up. Start hold with:  hold"
@@ -121,7 +93,3 @@ case ":$PATH:" in
         fi ;;
     *) say "(Add $bin to your PATH for the hold command, or run: $bin/hold)" ;;
 esac
-stale=$(command -v lobsta 2>/dev/null || true)
-if [ -n "$stale" ]; then
-    say "Note: an old lobsta (hold's name before 0.9) is still at $stale: remove it."
-fi

@@ -89,12 +89,6 @@ func Main(args []string) int {
 	if len(rest) > 0 {
 		command, rest = rest[0], rest[1:]
 	}
-	if command != "help" {
-		if err := fromLobsta(h, tools.NewSandbox(config.DefaultSandbox())); err != nil {
-			fmt.Fprintf(os.Stderr, "hold: %v\n", err)
-			return 1
-		}
-	}
 	var code int
 	switch command {
 	case "":

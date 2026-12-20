@@ -39,11 +39,6 @@ const (
 	// PublishedImage is built from data/Containerfile by .github/workflows/release.yml; its tag
 	// moves with config.DefaultImage's.
 	PublishedImage = "ghcr.io/nochinsky/hold-sandbox:2"
-
-	// lobsta's names, before 0.9: hold was called lobsta.
-	oldLabel          = "lobsta.sandbox"
-	oldImage          = "localhost/lobsta-sandbox:2"
-	oldPublishedImage = "ghcr.io/nochinsky/lobsta-sandbox:2"
 )
 
 // checkEvery is how often the workspace's size is checked while code runs.
@@ -454,28 +449,6 @@ func (b *Sandbox) RemoveAll() {
 	b.usedMu.Lock()
 	clear(b.lastUsed)
 	b.usedMu.Unlock()
-}
-
-// FromLobsta removes lobsta's containers and gives its image this sandbox's name, so it isn't
-// downloaded again (hold was called lobsta before 0.9). Only once lobsta is stopped. Problems
-// are left alone: without the image, setup gets it again.
-func (b *Sandbox) FromLobsta() {
-	r, err := b.podman(time.Minute, nil, "ps", "-aq", "--filter", "label="+oldLabel)
-	if ids := strings.Fields(string(r.out)); err == nil && len(ids) > 0 {
-		b.podman(2*time.Minute, nil, append([]string{"rm", "-f"}, ids...)...)
-	}
-	if r, err := b.podman(time.Minute, nil, "image", "exists", oldImage); err != nil || r.code != 0 {
-		return
-	}
-	if !b.ImagePresent() {
-		b.podman(time.Minute, nil, "tag", oldImage, b.Config.Image)
-	}
-	if !b.ImagePresent() {
-		return // keep the old one rather than lose it
-	}
-	for _, name := range []string{oldImage, oldPublishedImage} {
-		b.podman(time.Minute, nil, "rmi", name) // removes the name; the image goes only if no other has it
-	}
 }
 
 // Tools are python and send_file.

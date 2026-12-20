@@ -133,10 +133,6 @@ Then stop hold (Ctrl+C) and start it again, or `systemctl --user restart hold` i
 as a service. Your settings and conversations are kept. If hold then says the sandbox image
 is missing, run `hold sandbox build`. What changed is in the [changelog](https://github.com/nochinsky/hold/blob/main/CHANGELOG.md).
 
-**Coming from lobsta?** hold was called lobsta until 0.9. The installer replaces the `lobsta`
-command (and its service, if you made one) with `hold`. Stop lobsta and start hold: it moves
-`~/.lobsta` to `~/.hold`, with your settings, paired accounts and conversations.
-
 ## Uninstall
 
 ```sh

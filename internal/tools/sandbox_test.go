@@ -30,13 +30,7 @@ func fakePodman(dir string, args []string) int {
 	f.Write(append(line, '\n'))
 	f.Close()
 	state := filepath.Join(dir, "podman.workspace")
-	images := filepath.Join(dir, "podman.images") // image names, when a test keeps them
-	if _, err := os.Stat(images); err == nil && slices.Contains([]string{"image", "tag", "rmi"}, args[0]) {
-		return fakeImages(images, args)
-	}
 	switch {
-	case args[0] == "ps" && slices.Contains(args, "label=lobsta.sandbox"):
-		fmt.Println("old1\nold2")
 	case args[0] == "run": // remember the workspace, as a real container would mount it
 		v := args[slices.Index(args, "-v")+1]
 		os.WriteFile(state, []byte(strings.Split(v, ":")[0]), 0o600)
@@ -60,31 +54,6 @@ func fakePodman(dir string, args []string) int {
 		}
 		fmt.Println("true")
 	}
-	return 0
-}
-
-// fakeImages is podman's image exists/inspect, tag and rmi, on the names in file.
-func fakeImages(file string, args []string) int {
-	data, _ := os.ReadFile(file)
-	names := strings.Fields(string(data))
-	has := func(name string) bool { return slices.Contains(names, name) }
-	switch args[0] {
-	case "image":
-		if !has(args[2]) {
-			return 1
-		}
-	case "tag":
-		if !has(args[1]) || os.Getenv("FAKE_TAG_FAILS") != "" {
-			return 1
-		}
-		names = append(names, args[2])
-	case "rmi":
-		if !has(args[1]) {
-			return 1
-		}
-		names = slices.DeleteFunc(names, func(n string) bool { return n == args[1] })
-	}
-	os.WriteFile(file, []byte(strings.Join(names, "\n")), 0o600)
 	return 0
 }
 
@@ -228,34 +197,5 @@ func TestSendFileStaysInTheWorkspace(t *testing.T) {
 	}
 	if !reflect.DeepEqual(sent, []string{"chart.png|c", "chart.png|c"}) {
 		t.Errorf("sent %q", sent)
-	}
-}
-
-func TestLobstasImageAndContainersBecomeHolds(t *testing.T) {
-	for _, c := range []struct {
-		name, images, tagFails string
-		want                   []string // the image names afterwards
-	}{
-		{"pulled", "localhost/lobsta-sandbox:2 ghcr.io/nochinsky/lobsta-sandbox:2", "", []string{"hold-sandbox:2"}},
-		{"hold's already there", "localhost/lobsta-sandbox:2 hold-sandbox:2", "", []string{"hold-sandbox:2"}},
-		{"tag fails: the old one is kept", "localhost/lobsta-sandbox:2", "1", []string{"localhost/lobsta-sandbox:2"}},
-		{"no old image", "other:1", "", []string{"other:1"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			box, dir, calls := fakeBox(t, config.DefaultSandbox())
-			t.Setenv("FAKE_TAG_FAILS", c.tagFails)
-			file := filepath.Join(dir, "podman.images")
-			if err := os.WriteFile(file, []byte(c.images), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			box.FromLobsta()
-			data, _ := os.ReadFile(file)
-			if got := strings.Fields(string(data)); !reflect.DeepEqual(got, c.want) {
-				t.Errorf("images %v, want %v", got, c.want)
-			}
-			if find(calls(), func(a []string) bool { return reflect.DeepEqual(a, []string{"rm", "-f", "old1", "old2"}) }) == nil {
-				t.Error("lobsta's containers weren't removed")
-			}
-		})
 	}
 }

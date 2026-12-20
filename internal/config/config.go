@@ -144,22 +144,13 @@ func (c *Config) modelKeys() []string {
 	return keys
 }
 
-// Home is the data folder: $HOLD_HOME, $LOBSTA_HOME (hold was called lobsta before 0.9), or
-// DefaultHome.
+// Home is the data folder: $HOLD_HOME, or ~/.hold.
 func Home() string {
-	for _, name := range []string{"HOLD_HOME", "LOBSTA_HOME"} {
-		if h := os.Getenv(name); h != "" {
-			return ExpandUser(h)
-		}
+	if h := os.Getenv("HOLD_HOME"); h != "" {
+		return ExpandUser(h)
 	}
-	return DefaultHome()
+	return filepath.Join(userHome(), ".hold")
 }
-
-// DefaultHome is ~/.hold.
-func DefaultHome() string { return filepath.Join(userHome(), ".hold") }
-
-// OldHome is ~/.lobsta, the data folder before 0.9, when hold was called lobsta.
-func OldHome() string { return filepath.Join(userHome(), ".lobsta") }
 
 func userHome() string {
 	home, err := os.UserHomeDir()
@@ -401,7 +392,7 @@ func sandbox(raw table) (Sandbox, error) {
 			return sb, errorf("[sandbox] enabled must be true or false")
 		}
 	}
-	if image, ok := t["image"].(string); ok && image != "lobsta-sandbox:2" { // its name before 0.9
+	if image, ok := t["image"].(string); ok {
 		sb.Image = image
 	}
 	for key, dest := range map[string]*string{"memory": &sb.Memory, "disk": &sb.Disk} {

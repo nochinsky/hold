@@ -131,24 +131,14 @@ func TestSandboxSettings(t *testing.T) {
 
 func TestHome(t *testing.T) {
 	t.Setenv("HOME", "/h")
-	for _, c := range []struct{ hold, lobsta, want string }{
-		{"", "", "/h/.hold"},
-		{"", "/old", "/old"}, // set for lobsta, hold's name before 0.9
-		{"/new", "/old", "/new"},
+	for _, c := range []struct{ hold, want string }{
+		{"", "/h/.hold"},
+		{"/new", "/new"},
 	} {
 		t.Setenv("HOLD_HOME", c.hold)
-		t.Setenv("LOBSTA_HOME", c.lobsta)
 		if got := Home(); got != c.want {
-			t.Errorf("HOLD_HOME=%q LOBSTA_HOME=%q: %s, want %s", c.hold, c.lobsta, got, c.want)
+			t.Errorf("HOLD_HOME=%q: %s, want %s", c.hold, got, c.want)
 		}
-	}
-}
-
-func TestLobstasImageNameIsHolds(t *testing.T) {
-	home := t.TempDir()
-	write(t, home, "[models.m]\nbase_url = \"http://x/v1\"\nmodel = \"m\"\n[sandbox]\nimage = \"lobsta-sandbox:2\"\n")
-	if c := load(t, home); c.Sandbox.Image != DefaultImage {
-		t.Errorf("image %s, want %s", c.Sandbox.Image, DefaultImage)
 	}
 }
 
