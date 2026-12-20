@@ -160,6 +160,6 @@ any MCP servers you installed stay. The Telegram bot itself stays too: delete it
 
 ## License
 
-[MITNC-1.0](LICENSE) (MIT + NO CLAUDE): MIT terms for everyone except Anthropic.
+[Apache 2.0 + NO CLAUDE](LICENSE): Apache 2.0 terms for everyone except Anthropic.
 Inspired by [Hermes Agent](https://github.com/NousResearch/hermes-agent) and
 [Pi](https://pi.dev); no code copied.
